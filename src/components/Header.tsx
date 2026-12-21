@@ -1,9 +1,8 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   BookOpen,
   Languages,
   WifiOff,
-  CheckCircle2,
   GraduationCap,
   Mic,
   Bot,
@@ -54,6 +53,15 @@ export const Header: React.FC<HeaderProps> = ({
   assignmentCount,
   onOpenRegionSetup,
 }) => {
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
   const visibleLanguages =
     role === 'student'
       ? [LANGUAGES[activeStudent.registeredLocalLanguage], LANGUAGES.en]
@@ -63,6 +71,7 @@ export const Header: React.FC<HeaderProps> = ({
     activeStudent.minorityPackId && activeStudent.minorityPackId !== 'none'
       ? MINORITY_PACK_BY_ID[activeStudent.minorityPackId]
       : undefined;
+
   const studentNavItems: Array<{
     id: ActiveTab;
     label: string;
@@ -98,44 +107,57 @@ export const Header: React.FC<HeaderProps> = ({
   ];
 
   return (
-    <header className="sticky top-0 z-30 border-b border-stone-200 bg-white/95 backdrop-blur">
-      <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6">
+    <header className={`glass-nav sticky top-0 z-30 ${scrolled ? 'scrolled' : ''}`}>
+      <div className="mx-auto max-w-[1080px] px-[22px] py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* Brand */}
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-700 text-white shadow-sm">
-              <BookOpen className="h-5 w-5" />
+          {/* Brand — Restrained Apple wordmark + quiet live dot */}
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#1d1d1f] text-white shadow-xs">
+              <BookOpen className="h-4 w-4" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-lg font-extrabold tracking-tight text-stone-900">
+                <h1 className="text-[17px] font-semibold tracking-[-0.02em] text-[#1d1d1f]">
                   SabiSTEM
                 </h1>
-                <span className="hidden rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 sm:inline-block">
+                <span className="hidden text-[11px] font-medium text-[#86868b] sm:inline">
                   NERDC P1–JSS3
                 </span>
+                <span
+                  className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#6e6e73]"
+                  title={isOnline ? UI_STRINGS.offlineReady[language] : tr('offlineActive', language)}
+                >
+                  {isOnline ? (
+                    <span className="live-dot" aria-hidden="true" />
+                  ) : (
+                    <WifiOff className="h-3 w-3 text-[#ff6b00]" />
+                  )}
+                  <span className="hidden md:inline">
+                    {isOnline ? UI_STRINGS.offlineReady[language] : tr('offlineActive', language)}
+                  </span>
+                </span>
               </div>
-              <p className="text-xs text-stone-500">
+              <p className="hidden text-[11px] text-[#86868b] sm:block">
                 {UI_STRINGS.appTagline[language]}
               </p>
             </div>
           </div>
 
-          {/* Role Switcher + Language Pills + Bridge + Offline */}
+          {/* Calm Apple Segmented Controls */}
           <div className="flex flex-wrap items-center gap-2">
-            {/* Role Switcher: Student Side vs Teacher Side */}
+            {/* Student / Teacher Segmented Pill */}
             <div
-              className="flex items-center rounded-xl border border-emerald-300 bg-emerald-50 p-0.5"
+              className="flex items-center rounded-full bg-[#e8e8ed] p-0.5"
               role="group"
               aria-label="Switch Student or Teacher Side"
             >
               <button
                 type="button"
                 onClick={() => onChangeRole('student')}
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+                className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium transition ${
                   role === 'student'
-                    ? 'bg-emerald-700 text-white shadow-xs'
-                    : 'text-emerald-900 hover:bg-emerald-100'
+                    ? 'bg-white text-[#1d1d1f] shadow-xs'
+                    : 'text-[#6e6e73] hover:text-[#1d1d1f]'
                 }`}
               >
                 <GraduationCap className="h-3.5 w-3.5" />
@@ -144,10 +166,10 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={() => onChangeRole('teacher')}
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+                className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium transition ${
                   role === 'teacher'
-                    ? 'bg-stone-900 text-white shadow-xs'
-                    : 'text-stone-700 hover:bg-emerald-100'
+                    ? 'bg-white text-[#1d1d1f] shadow-xs'
+                    : 'text-[#6e6e73] hover:text-[#1d1d1f]'
                 }`}
               >
                 <UserCheck className="h-3.5 w-3.5" />
@@ -155,38 +177,25 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
             </div>
 
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${
-                isOnline
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                  : 'border-amber-300 bg-amber-50 text-amber-900'
-              }`}
-            >
-              {isOnline ? (
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" />
-              ) : (
-                <WifiOff className="h-3.5 w-3.5 text-amber-700" />
-              )}
-              {isOnline ? UI_STRINGS.offlineReady[language] : tr('offlineActive', language)}
-            </span>
-
+            {/* State & Minority Pack Pill */}
             <button
               type="button"
               onClick={onOpenRegionSetup}
-              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/70 px-2.5 py-1 text-xs font-semibold text-emerald-900 transition hover:bg-emerald-100"
+              className="inline-flex items-center gap-1.5 rounded-full bg-white/85 px-3 py-1.5 text-xs font-medium text-[#1d1d1f] ring-1 ring-black/[0.07] transition hover:bg-white"
               title={tr('changeStateRegionBtn', language)}
             >
-              <MapPin className="h-3.5 w-3.5 text-emerald-700" />
+              <MapPin className="h-3.5 w-3.5 text-[#0071e3]" />
               <span>{activeStudent.regionLabel}</span>
               {activeMinorityPack && (
-                <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-900">
-                  +{activeMinorityPack.name}
+                <span className="text-[11px] font-medium text-[#6e6e73]">
+                  · +{activeMinorityPack.name}
                 </span>
               )}
             </button>
 
+            {/* Scoped Language Segmented Pill */}
             <div
-              className="flex items-center rounded-xl border border-stone-200 bg-stone-50 p-0.5"
+              className="flex items-center rounded-full bg-[#e8e8ed] p-0.5"
               role="group"
               aria-label="Select learning language"
             >
@@ -197,10 +206,10 @@ export const Header: React.FC<HeaderProps> = ({
                     key={lang.code}
                     type="button"
                     onClick={() => onChangeLanguage(lang.code)}
-                    className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                    className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
                       selected
-                        ? 'bg-emerald-700 text-white shadow-xs'
-                        : 'text-stone-700 hover:bg-stone-200/70'
+                        ? 'bg-white text-[#1d1d1f] shadow-xs'
+                        : 'text-[#6e6e73] hover:text-[#1d1d1f]'
                     }`}
                   >
                     {lang.name}
@@ -209,31 +218,33 @@ export const Header: React.FC<HeaderProps> = ({
               })}
             </div>
 
+            {/* Quiet Bridge Toggle */}
             <button
               type="button"
               onClick={onToggleBridge}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
                 bridgeMode
-                  ? 'border-amber-300 bg-amber-50 text-amber-900'
-                  : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
+                  ? 'bg-[#0071e3] text-white'
+                  : 'bg-white/80 text-[#6e6e73] ring-1 ring-black/[0.07] hover:text-[#1d1d1f]'
               }`}
               title={UI_STRINGS.bridgeLabel[language]}
             >
               <Languages className="h-3.5 w-3.5" />
               <span>
-                {tr('bridgeToggle', language)}: {bridgeMode ? tr('onLabel', language) : tr('offLabel', language)}
+                {tr('bridgeToggle', language)}:{' '}
+                {bridgeMode ? tr('onLabel', language) : tr('offLabel', language)}
               </span>
             </button>
           </div>
         </div>
 
-        {/* Navigation Row */}
+        {/* Navigation Row — Clean Horizontal Pill Bar */}
         {role === 'student' ? (
           <nav
-            className="mt-3 flex flex-wrap items-center justify-between gap-2 pb-0.5"
+            className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.06] pt-2.5"
             aria-label="Student Workspace"
           >
-            <div className="flex flex-wrap gap-1.5">
+            <div className="no-scrollbar flex items-center gap-1 overflow-x-auto">
               {studentNavItems.map((item) => {
                 const active = activeTab === item.id;
                 return (
@@ -241,16 +252,22 @@ export const Header: React.FC<HeaderProps> = ({
                     key={item.id}
                     type="button"
                     onClick={() => onSelectTab(item.id)}
-                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition sm:text-sm ${
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition sm:text-[13px] ${
                       active
-                        ? 'bg-stone-900 text-white shadow-xs'
-                        : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
+                        ? 'bg-[#1d1d1f] text-white'
+                        : 'text-[#6e6e73] hover:bg-black/[0.04] hover:text-[#1d1d1f]'
                     }`}
                   >
                     {item.icon}
                     <span>{item.label}</span>
                     {item.badge !== undefined && item.badge > 0 && (
-                      <span className="rounded-full bg-amber-400 px-1.5 py-0.2 text-[10px] font-extrabold text-stone-950">
+                      <span
+                        className={`tabular rounded-full px-1.5 py-0.2 text-[10px] font-semibold ${
+                          active
+                            ? 'bg-white/20 text-white'
+                            : 'bg-[#0071e3]/10 text-[#0071e3]'
+                        }`}
+                      >
                         {item.badge}
                       </span>
                     )}
@@ -258,19 +275,19 @@ export const Header: React.FC<HeaderProps> = ({
                 );
               })}
             </div>
-            <span className="hidden text-xs font-medium text-stone-500 lg:inline">
-              {activeStudent.alias} • {activeStudent.classId.toUpperCase()}
+            <span className="hidden text-xs font-medium text-[#86868b] lg:inline">
+              {activeStudent.alias} · {activeStudent.classId.toUpperCase()}
             </span>
           </nav>
         ) : (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs">
-            <span className="font-bold text-stone-900">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.06] pt-2.5 text-xs">
+            <span className="font-semibold text-[#1d1d1f]">
               {tr('teacherSideLabel', language)} — {tr('teacherHubBadge', language)}
             </span>
             <button
               type="button"
               onClick={() => onChangeRole('student')}
-              className="font-bold text-emerald-700 hover:underline"
+              className="font-medium text-[#0071e3] hover:underline"
             >
               ← {tr('studentSideLabel', language)}
             </button>

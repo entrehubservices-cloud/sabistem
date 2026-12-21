@@ -101,41 +101,41 @@ export const RegionSetupModal: React.FC<RegionSetupModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/50 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="region-setup-title"
     >
-      <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-stone-200 bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-stone-200 bg-emerald-50/70 px-5 py-4">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-700 text-white">
-              <MapPin className="h-5 w-5" />
+      <div className="apple-overlay max-h-[92vh] w-full max-w-2xl overflow-y-auto">
+        <div className="flex items-center justify-between border-b border-black/[0.07] px-6 py-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#0071e3] text-white">
+              <MapPin className="h-4 w-4" />
             </div>
             <div>
               <h2
                 id="region-setup-title"
-                className="text-base font-bold text-stone-900"
+                className="text-[16px] font-semibold tracking-[-0.01em] text-[#1d1d1f]"
               >
                 {tr('regionSetupTitle', language)}
               </h2>
-              <p className="text-xs text-stone-600">{activeStudent.alias}</p>
+              <p className="text-xs text-[#86868b]">{activeStudent.alias}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close region setup"
-            className="rounded-lg p-1.5 text-stone-500 hover:bg-stone-200/70 hover:text-stone-800"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-[#6e6e73] transition hover:bg-black/[0.05] hover:text-[#1d1d1f]"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
-        <form onSubmit={handleConfirm} className="space-y-5 p-5">
+        <form onSubmit={handleConfirm} className="space-y-6 p-6">
           {/* Step 1: 6 Geopolitical Zones */}
           <div>
-            <label className="mb-2 block text-xs font-bold uppercase tracking-wide text-stone-600">
+            <label className="mb-2.5 block text-[11px] font-semibold uppercase tracking-wider text-[#86868b]">
               {tr('zoneStepLabel', language)}
             </label>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -146,14 +146,14 @@ export const RegionSetupModal: React.FC<RegionSetupModalProps> = ({
                     key={z.id}
                     type="button"
                     onClick={() => handleZoneChange(z.id)}
-                    className={`rounded-xl border px-3 py-2 text-left transition ${
+                    className={`rounded-[14px] px-3.5 py-2.5 text-left transition ${
                       selected
-                        ? 'border-emerald-600 bg-emerald-50 text-emerald-900 shadow-xs'
-                        : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50'
+                        ? 'bg-[#0071e3]/10 text-[#1d1d1f] ring-1.5 ring-[#0071e3]'
+                        : 'bg-[#f5f5f7] text-[#424245] hover:bg-[#e8e8ed]'
                     }`}
                   >
-                    <div className="text-xs font-bold">{z.label}</div>
-                    <div className="text-[11px] text-stone-500">
+                    <div className="text-xs font-semibold">{z.label}</div>
+                    <div className="text-[11px] text-[#6e6e73]">
                       {LANGUAGES[z.defaultLocalLanguage].nativeName} + EN
                     </div>
                   </button>
@@ -164,12 +164,9 @@ export const RegionSetupModal: React.FC<RegionSetupModalProps> = ({
 
           {/* Step 2: State inside selected Zone */}
           <div>
-            <label
-              htmlFor="region-state-select"
-              className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-stone-600"
-            >
+            <label className="mb-2 block text-[11px] font-semibold uppercase tracking-wider text-[#86868b]">
               2. {tr('registeredRegionLabel', language)} ({zoneDef.states.length}{' '}
-              in {zoneDef.label})
+              · {zoneDef.label})
             </label>
             <div className="flex flex-wrap gap-1.5">
               {zoneDef.states.map((st) => {
@@ -179,10 +176,10 @@ export const RegionSetupModal: React.FC<RegionSetupModalProps> = ({
                     key={st}
                     type="button"
                     onClick={() => handleStateChange(st)}
-                    className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                    className={`min-h-[36px] rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
                       selected
-                        ? 'border-emerald-700 bg-emerald-700 text-white'
-                        : 'border-stone-200 bg-stone-50 text-stone-700 hover:bg-stone-100'
+                        ? 'bg-[#1d1d1f] text-white'
+                        : 'bg-[#f5f5f7] text-[#424245] hover:bg-[#e8e8ed]'
                     }`}
                   >
                     {st}
@@ -194,7 +191,7 @@ export const RegionSetupModal: React.FC<RegionSetupModalProps> = ({
 
           {/* Step 3: Default Student Dashboard Language */}
           <div>
-            <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-stone-600">
+            <label className="mb-2 block text-[11px] font-semibold uppercase tracking-wider text-[#86868b]">
               {tr('dashboardLangStepLabel', language)}
             </label>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -206,22 +203,22 @@ export const RegionSetupModal: React.FC<RegionSetupModalProps> = ({
                     key={code}
                     type="button"
                     onClick={() => setLocalLang(code)}
-                    className={`rounded-xl border px-3 py-2 text-left transition ${
+                    className={`rounded-[14px] px-3.5 py-2.5 text-left transition ${
                       isSelected
-                        ? 'border-emerald-700 bg-emerald-50 text-emerald-950'
-                        : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50'
+                        ? 'bg-[#0071e3]/10 text-[#1d1d1f] ring-1.5 ring-[#0071e3]'
+                        : 'bg-[#f5f5f7] text-[#424245] hover:bg-[#e8e8ed]'
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold">
+                      <span className="text-xs font-semibold">
                         {LANGUAGES[code].nativeName}
                       </span>
                       {isSelected && (
-                        <Check className="h-3.5 w-3.5 text-emerald-700" />
+                        <Check className="h-3.5 w-3.5 text-[#0071e3]" />
                       )}
                     </div>
-                    <div className="mt-0.5 text-[10px] text-stone-500">
-                      {isStateDefault ? `${stateName} default` : 'Override option'}
+                    <div className="mt-0.5 text-[10px] text-[#86868b]">
+                      {isStateDefault ? `${stateName} default` : 'Override'}
                     </div>
                   </button>
                 );
@@ -230,72 +227,72 @@ export const RegionSetupModal: React.FC<RegionSetupModalProps> = ({
           </div>
 
           {/* Step 4: Optional Community Minority Language Pack */}
-          <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3.5">
+          <div className="rounded-[16px] bg-[#f5f5f7] p-4">
             <label
               htmlFor="minority-pack-select"
-              className="mb-1 flex items-center gap-1.5 text-xs font-bold text-amber-950"
+              className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-[#1d1d1f]"
             >
-              <Globe2 className="h-4 w-4 text-amber-700" />
+              <Globe2 className="h-4 w-4 text-[#0071e3]" />
               {tr('communityMinorityPackLabel', language)}
             </label>
-            <p className="mb-2.5 text-xs text-amber-900/80">
+            <p className="mb-2.5 text-xs text-[#6e6e73]">
               {tr('communityPackHint', language)}
             </p>
             <select
               id="minority-pack-select"
               value={minorityPack}
               onChange={(e) => setMinorityPack(e.target.value as MinorityPackId)}
-              className="w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs font-semibold text-stone-800"
+              className="w-full rounded-[12px] border border-black/[0.08] bg-white px-3.5 py-2.5 text-xs font-medium text-[#1d1d1f]"
             >
               <option value="none">
-                None — Show {LANGUAGES[localLang].name} & English only
+                None — {LANGUAGES[localLang].name} &amp; English only
               </option>
               {COMMUNITY_MINORITY_PACKS.map((pack) => (
                 <option key={pack.id} value={pack.id}>
                   {pack.name} ({pack.primaryStates})
-                  {suggestedIds.has(pack.id) ? ' ★ Suggested for state' : ''}
+                  {suggestedIds.has(pack.id) ? ' ★ Suggested' : ''}
                 </option>
               ))}
             </select>
           </div>
 
-          {/* Preview of Scoped Student Header */}
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 text-xs text-emerald-950">
-            <div className="flex items-center gap-1.5 font-bold">
-              <ShieldCheck className="h-4 w-4 text-emerald-700" />
+          {/* Quiet Preview */}
+          <div className="rounded-[16px] border border-black/[0.07] bg-white p-3.5 text-xs text-[#1d1d1f]">
+            <div className="flex items-center gap-1.5 font-semibold text-[#6e6e73]">
+              <ShieldCheck className="h-4 w-4 text-[#0071e3]" />
               {tr('headerPreviewLabel', language)}
             </div>
-            <div className="mt-1.5 flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-white px-2.5 py-1 font-semibold text-stone-700 ring-1 ring-stone-200">
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <span className="rounded-full bg-[#f5f5f7] px-3 py-1 font-medium text-[#1d1d1f]">
                 📍 {stateInfo.state} • {stateInfo.zoneLabel}
               </span>
-              <span className="inline-flex items-center gap-1 rounded-lg bg-stone-100 p-1">
-                <span className="rounded-md bg-emerald-700 px-2 py-0.5 font-bold text-white">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#e8e8ed] p-0.5">
+                <span className="rounded-full bg-white px-2.5 py-0.5 font-semibold text-[#1d1d1f] shadow-xs">
                   {LANGUAGES[localLang].name}
                 </span>
-                <span className="rounded-md px-2 py-0.5 font-semibold text-stone-700">
+                <span className="rounded-full px-2.5 py-0.5 font-medium text-[#6e6e73]">
                   English
                 </span>
               </span>
               {minorityPack !== 'none' && MINORITY_PACK_BY_ID[minorityPack] && (
-                <span className="rounded-full bg-amber-100 px-2.5 py-0.5 font-semibold text-amber-900">
-                  + {MINORITY_PACK_BY_ID[minorityPack].name} Community Pack
+                <span className="text-[11px] font-medium text-[#6e6e73]">
+                  +{MINORITY_PACK_BY_ID[minorityPack].name}
                 </span>
               )}
             </div>
           </div>
 
-          <div className="flex justify-end gap-2 border-t border-stone-200 pt-3">
+          <div className="flex justify-end gap-2.5 border-t border-black/[0.07] pt-4">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-stone-300 px-4 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50"
+              className="min-h-[42px] rounded-full px-4 py-2 text-xs font-medium text-[#6e6e73] transition hover:bg-[#f5f5f7] hover:text-[#1d1d1f]"
             >
               {tr('cancelBtn', language)}
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-emerald-700 px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-800"
+              className="min-h-[42px] rounded-full bg-[#0071e3] px-5 py-2 text-xs font-semibold text-white transition hover:bg-[#0066cc]"
             >
               {tr('applyRegionBtn', language)}
             </button>

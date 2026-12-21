@@ -978,6 +978,20 @@ export const UI_DICT = {
     ig: 'Tinye Nhazi Steeti na Asụsụ',
     pcm: 'Save State & Language Setup',
   },
+  quizItemsSuffix: {
+    en: 'quiz Qs',
+    ha: 'tambayoyi',
+    yo: 'ìbéèrè',
+    ig: 'ajụjụ',
+    pcm: 'quiz Qs',
+  },
+  newLabel: {
+    en: 'New',
+    ha: 'Sabo',
+    yo: 'Tuntun',
+    ig: 'Ọhụrụ',
+    pcm: 'New',
+  },
 } satisfies Record<string, LocalizedText>;
 
 export type UiKey = keyof typeof UI_DICT;

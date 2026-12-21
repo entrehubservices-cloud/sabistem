@@ -301,7 +301,7 @@ export const App: React.FC = () => {
     : undefined;
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] text-stone-900">
+    <div className="min-h-screen bg-[#f5f5f7] text-[#1d1d1f]">
       <Header
         role={role}
         onChangeRole={(nextRole) => {
@@ -335,7 +335,7 @@ export const App: React.FC = () => {
         onOpenRegionSetup={() => setRegionModalOpen(true)}
       />
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      <main className="mx-auto max-w-[1080px] px-[22px] py-8">
         {role === 'teacher' ? (
           <TeacherHubView
             language={activeStudent.preferredLanguage}
@@ -436,8 +436,8 @@ export const App: React.FC = () => {
         )}
       </main>
 
-      <footer className="mt-12 border-t border-stone-200 bg-white py-5 text-center text-xs text-stone-500">
-        <div className="mx-auto max-w-7xl px-4">
+      <footer className="mt-14 border-t border-black/[0.07] py-6 text-center text-xs text-[#86868b]">
+        <div className="mx-auto max-w-[1080px] px-[22px]">
           {tr('footerText', activeStudent.preferredLanguage)}
         </div>
       </footer>
