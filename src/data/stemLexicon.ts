@@ -290,7 +290,7 @@ export const STEM_LEXICON: StemLexiconEntry[] = [
     id: 'water',
     category: 'Matter & Environment',
     tier: 'lower-basic',
-    terms: { en: 'Water', ha: 'Ruwa', yo: 'Omi', ig: 'Mmiri', pcm: 'Water / Wota' },
+    terms: { en: 'Water', ha: 'Ruwa', yo: 'Omi', ig: 'Mmiri', pcm: 'Wota / Water' },
     phonetic: { ha: 'ru-wa', yo: 'oh-mee', ig: 'm-mee-ree', pcm: 'wo-ta' },
     example: {
       en: 'Clean water keeps children healthy and helps plants grow.',

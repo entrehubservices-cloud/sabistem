@@ -136,7 +136,7 @@ export const RegionSetupModal: React.FC<RegionSetupModalProps> = ({
           {/* Step 1: 6 Geopolitical Zones */}
           <div>
             <label className="mb-2 block text-xs font-bold uppercase tracking-wide text-stone-600">
-              1. Geopolitical Zone (Nigeria)
+              {tr('zoneStepLabel', language)}
             </label>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {NIGERIA_ZONES.map((z) => {
@@ -195,7 +195,7 @@ export const RegionSetupModal: React.FC<RegionSetupModalProps> = ({
           {/* Step 3: Default Student Dashboard Language */}
           <div>
             <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-stone-600">
-              3. Student Dashboard Language (with English)
+              {tr('dashboardLangStepLabel', language)}
             </label>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {REGIONAL_LANGS.map((code) => {
@@ -263,7 +263,7 @@ export const RegionSetupModal: React.FC<RegionSetupModalProps> = ({
           <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 text-xs text-emerald-950">
             <div className="flex items-center gap-1.5 font-bold">
               <ShieldCheck className="h-4 w-4 text-emerald-700" />
-              Scoped Student Header Preview:
+              {tr('headerPreviewLabel', language)}
             </div>
             <div className="mt-1.5 flex flex-wrap items-center gap-2">
               <span className="rounded-full bg-white px-2.5 py-1 font-semibold text-stone-700 ring-1 ring-stone-200">
@@ -291,13 +291,13 @@ export const RegionSetupModal: React.FC<RegionSetupModalProps> = ({
               onClick={onClose}
               className="rounded-xl border border-stone-300 px-4 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50"
             >
-              Cancel
+              {tr('cancelBtn', language)}
             </button>
             <button
               type="submit"
               className="rounded-xl bg-emerald-700 px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-800"
             >
-              Apply State & Language Setup
+              {tr('applyRegionBtn', language)}
             </button>
           </div>
         </form>

@@ -922,6 +922,62 @@ export const UI_DICT = {
     ig: 'Tinye Okwu Obodo',
     pcm: 'Add Community Word',
   },
+  showAllLanguagesBtn: {
+    en: 'Show All Nigerian Languages',
+    ha: 'Nuna Dukkan Harsunan Najeriya',
+    yo: 'Fi Gbogbo Èdè Nàìjíríà Hàn',
+    ig: 'Gosi Asụsụ Naịjirịa Niile',
+    pcm: 'Show All Naija Languages',
+  },
+  scopedLanguagesBtn: {
+    en: 'State Language + EN Only',
+    ha: 'Harshen Jiha + Turanci Kawai',
+    yo: 'Èdè Ìpínlẹ̀ + Gẹ̀ẹ́sì Nìkan',
+    ig: 'Asụsụ Steeti + Bekee Naanị',
+    pcm: 'Only My State + EN',
+  },
+  examStandardLabel: {
+    en: 'Exam Standard',
+    ha: 'Ma’aunin Jarabawa',
+    yo: 'Ìwọ̀n Ìdánwò',
+    ig: 'Ọkọlọtọ Ule',
+    pcm: 'Official Exam Word',
+  },
+  zoneStepLabel: {
+    en: '1. Geopolitical Zone (Nigeria)',
+    ha: '1. Yankin Siyasa (Najeriya)',
+    yo: '1. Agbègbè Nàìjíríà',
+    ig: '1. Mpaghara Naịjirịa',
+    pcm: '1. Your Zone inside Naija',
+  },
+  dashboardLangStepLabel: {
+    en: '3. Student Dashboard Language (with English)',
+    ha: '3. Harshen Ɗalibi (tare da Turanci)',
+    yo: '3. Èdè Akẹ́kọ̀ọ́ (pẹ̀lú Gẹ̀ẹ́sì)',
+    ig: '3. Asụsụ Nwa Akwụkwọ (na Bekee)',
+    pcm: '3. Student Language (join English)',
+  },
+  headerPreviewLabel: {
+    en: 'Scoped Student Header Preview:',
+    ha: 'Samfurin Kan Shafin Ɗalibi:',
+    yo: 'Àwòkọ́ṣe Orí Ojú-ìwé Akẹ́kọ̀ọ́:',
+    ig: 'Nlele Isi Ihie Nwa Akwụkwọ:',
+    pcm: 'How Student Top Bar Go Look:',
+  },
+  cancelBtn: {
+    en: 'Cancel',
+    ha: 'Soke',
+    yo: 'Fagilé',
+    ig: 'Kagbuo',
+    pcm: 'Cancel',
+  },
+  applyRegionBtn: {
+    en: 'Apply State & Language Setup',
+    ha: 'Aiwatar da Saitin Jiha da Harshe',
+    yo: 'Fi Ètò Ìpínlẹ̀ àti Èdè Sílẹ̀',
+    ig: 'Tinye Nhazi Steeti na Asụsụ',
+    pcm: 'Save State & Language Setup',
+  },
 } satisfies Record<string, LocalizedText>;
 
 export type UiKey = keyof typeof UI_DICT;

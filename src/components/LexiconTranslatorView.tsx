@@ -64,7 +64,19 @@ export const LexiconTranslatorView: React.FC<LexiconTranslatorViewProps> = ({
   const [errorMsg, setErrorMsg] = useState('');
 
   useEffect(() => {
+    setSrcLang('en');
+    setTgtLang(registeredLocal);
+    setInputText(PARALLEL_STEM_PHRASES[0].en);
+    setTranslatedOutput('');
+    setMatchedTerms([]);
+    setTranslationSource('');
+  }, [registeredLocal]);
+
+  useEffect(() => {
     if (language !== 'en') {
+      if (srcLang === language) {
+        setSrcLang('en');
+      }
       setTgtLang(language);
     } else if (srcLang === 'en') {
       setTgtLang(registeredLocal);
@@ -387,8 +399,8 @@ export const LexiconTranslatorView: React.FC<LexiconTranslatorViewProps> = ({
                 }`}
               >
                 {showAllLanguages
-                  ? `Scoped: ${LANGUAGES[registeredLocal].name} + EN Only`
-                  : 'Show All Nigerian Languages'}
+                  ? tr('scopedLanguagesBtn', language)
+                  : tr('showAllLanguagesBtn', language)}
               </button>
               <div className="relative w-full sm:w-64">
                 <Search className="absolute top-2.5 left-3 h-4 w-4 text-stone-400" />
@@ -500,7 +512,7 @@ export const LexiconTranslatorView: React.FC<LexiconTranslatorViewProps> = ({
                         {item.terms.en}
                       </div>
                       <div className="text-[10px] text-stone-500">
-                        Exam Standard
+                        {tr('examStandardLabel', language)}
                       </div>
                     </div>
                     {minority && (
