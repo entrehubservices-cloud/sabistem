@@ -606,10 +606,10 @@ export const UPPER_BASIC_LESSONS: Lesson[] = [
       ig: 'Algorithms, Logic Gates na Mmuta AI Dị Nchebe',
     },
     objective: {
-      en: 'Design step-by-step algorithms, trace AND/OR/NOT logic gates, and evaluate AI safety & bias under UNICEF AI v3.0.',
-      ha: 'Tsara matakan algorithm, fahimci AND/OR/NOT, da sanin ka’idojin kare yara a AI na UNICEF.',
-      yo: 'Ṣe algorithm ìgbésẹ̀-ní-ìgbésẹ̀, ṣàyẹ̀wò AND/OR/NOT, kí o sì mọ òfin ààbò ọmọdé ti UNICEF AI.',
-      ig: 'Hazie usoro algorithm, chọpụta AND/OR/NOT, ma tụlee nchekwa AI n’okpuru UNICEF AI v3.0.',
+      en: 'Design step-by-step algorithms, trace AND/OR/NOT logic gates, and evaluate child-safe ethical AI rules.',
+      ha: 'Tsara matakan algorithm, fahimci AND/OR/NOT, da sanin ka’idojin kare yara a AI.',
+      yo: 'Ṣe algorithm ìgbésẹ̀-ní-ìgbésẹ̀, ṣàyẹ̀wò AND/OR/NOT, kí o sì mọ òfin ààbò ọmọdé nínú AI.',
+      ig: 'Hazie usoro algorithm, chọpụta AND/OR/NOT, ma tụlee nchekwa AI dị mma maka ụmụaka.',
     },
     sections: [
       {
@@ -627,7 +627,7 @@ export const UPPER_BASIC_LESSONS: Lesson[] = [
           ig: 'Algorithm bụ usoro nzọụkwụ doro anya. Logic gates (AND, OR, NOT) na-ejikwa 0 na 1. AI kwesịrị ntụkwasị obi ga-ekwupụta na ọ bụ igwe, zere ajọ mbunobi n’asụsụ Afrịka, ma chekwaa ozi ụmụaka.',
         },
         nigerianContext: {
-          en: 'Under NERDC’s revised JSS Digital Technologies curriculum + UNICEF AI v3.0, Nigerian students become builders of ethical, local-language AI—not passive users.',
+          en: 'Under NERDC’s revised JSS Digital Technologies curriculum and global child-safety standards, Nigerian students become builders of ethical, local-language AI—not passive users.',
           ha: 'A sabon tsarin NERDC Digital Technologies, ɗaliban JSS suna zama masu gina fasahar AI mai amfani ga harsunansu.',
           yo: 'Nínú ètò NERDC Digital Technologies, àwọn akẹ́kọ̀ọ́ JSS di olùdásílẹ̀ AI tó bá èdè wọn mu.',
           ig: 'N’usoro NERDC Digital Technologies, ụmụ akwụkwọ JSS na-aghọ ndị na-emepụta AI n’asụsụ ha.',
@@ -674,10 +674,10 @@ export const UPPER_BASIC_LESSONS: Lesson[] = [
       {
         id: 'jss3-d1-q2',
         prompt: {
-          en: 'According to UNICEF Guidance on AI and Children v3.0, what must an AI tutor always tell a child?',
-          ha: 'Bisa ka’idar UNICEF AI v3.0, me ya kamata AI ta sanar da yaro koyaushe?',
-          yo: 'Gẹ́gẹ́ bí ìlànà UNICEF AI v3.0, kí ni AI gbọ́dọ̀ sọ fún ọmọdé?',
-          ig: 'Dị ka ntụziaka UNICEF AI v3.0 si kwuo, gịnị ka AI ga-agwa nwatakịrị mgbe niile?',
+          en: 'Under child-safe educational AI standards, what must an AI tutor always tell a child?',
+          ha: 'Bisa ka’idar kare yara a AI, me ya kamata AI ta sanar da yaro koyaushe?',
+          yo: 'Gẹ́gẹ́ bí ìlànà ààbò ọmọdé fún AI, kí ni AI gbọ́dọ̀ sọ fún ọmọdé?',
+          ig: 'Dị ka iwu nchekwa ụmụaka maka AI si kwuo, gịnị ka AI ga-agwa nwatakịrị mgbe niile?',
         },
         options: [
           { en: 'Pretend to be a human best friend', ha: 'Yi ƙaryar cewa shi aboki ne mutum', yo: 'Parọ́ pé ènìyàn ni', ig: 'Mee ka ọ bụ mmadụ ezigbo enyi' },

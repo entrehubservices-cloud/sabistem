@@ -3,6 +3,7 @@ import { getStateInfo } from '../data/nigeriaRegions';
 import {
   AssignmentSubmission,
   ClassId,
+  ClassroomEnvironmentConfig,
   CustomMinorityTerm,
   LanguageCode,
   Lesson,
@@ -28,6 +29,21 @@ const FALLBACK_CUSTOM_LESSONS_KEY = 'sabistem_custom_lessons_v1';
 const FALLBACK_ASSIGNMENTS_KEY = 'sabistem_assignments_v1';
 const FALLBACK_SUBMISSIONS_KEY = 'sabistem_submissions_v1';
 const FALLBACK_MINORITY_TERMS_KEY = 'sabistem_minority_terms_v1';
+const FALLBACK_CLASSROOM_ENV_KEY = 'sabistem_classroom_env_v1';
+
+export const DEFAULT_CLASSROOM_ENV: ClassroomEnvironmentConfig = {
+  teacherName: 'Malama Zainab',
+  teacherPin: '1234',
+  schoolName: 'Kura Village Primary School',
+  stateName: 'Kano',
+  geopoliticalZone: 'north-west',
+  regionLabel: 'Kano • North-West',
+  registeredLocalLanguage: 'ha',
+  minorityPackId: 'fulfulde',
+  assignedClasses: ['p4', 'p5', 'p6'],
+  activeLessonIds: ['p4-sci-matter', 'p5-sci-energy', 'p6-math-equations'],
+  updatedAt: '2026-12-01T08:00:00.000Z',
+};
 
 export const SEED_STUDENTS: StudentProfile[] = [
   {
@@ -768,6 +784,9 @@ export async function saveSubmission(
 export async function importClassroomPackToDb(
   pack: OfflineClassroomPack
 ): Promise<void> {
+  if (pack.environment) {
+    await saveClassroomEnvironment(pack.environment);
+  }
   for (const lesson of pack.customLessons) {
     await saveCustomLesson(lesson);
   }
@@ -801,4 +820,50 @@ export async function saveCustomMinorityTerm(
   term: CustomMinorityTerm
 ): Promise<void> {
   await putItemOrFallback(STORE_MINORITY_TERMS, FALLBACK_MINORITY_TERMS_KEY, term);
+}
+
+export async function loadClassroomEnvironment(): Promise<ClassroomEnvironmentConfig> {
+  try {
+    if (typeof indexedDB !== 'undefined') {
+      const db = await getDb();
+      const saved = (await db.get(STORE_META, 'classroomEnv')) as
+        | ClassroomEnvironmentConfig
+        | undefined;
+      if (saved && Array.isArray(saved.assignedClasses) && saved.assignedClasses.length > 0) {
+        return saved;
+      }
+    }
+  } catch {
+    // Fallback
+  }
+  try {
+    const raw = localStorage.getItem(FALLBACK_CLASSROOM_ENV_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as ClassroomEnvironmentConfig;
+      if (parsed && Array.isArray(parsed.assignedClasses) && parsed.assignedClasses.length > 0) {
+        return parsed;
+      }
+    }
+  } catch {
+    // Ignore
+  }
+  return { ...DEFAULT_CLASSROOM_ENV };
+}
+
+export async function saveClassroomEnvironment(
+  env: ClassroomEnvironmentConfig
+): Promise<void> {
+  try {
+    if (typeof indexedDB !== 'undefined') {
+      const db = await getDb();
+      await db.put(STORE_META, env, 'classroomEnv');
+    }
+  } catch {
+    // Fallback
+  }
+  try {
+    localStorage.setItem(FALLBACK_CLASSROOM_ENV_KEY, JSON.stringify(env));
+  } catch {
+    // Ignore
+  }
 }

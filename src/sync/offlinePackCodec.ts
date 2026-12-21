@@ -133,7 +133,8 @@ export function decodeCompletionReceipt(
 
 export type ClassroomSyncEvent =
   | { type: 'pack-updated' }
-  | { type: 'submission-updated' };
+  | { type: 'submission-updated' }
+  | { type: 'env-updated' };
 
 export function broadcastClassroomEvent(event: ClassroomSyncEvent): void {
   if (typeof BroadcastChannel === 'undefined') return;

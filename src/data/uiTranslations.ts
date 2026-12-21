@@ -588,11 +588,11 @@ export const UI_DICT = {
 
   // AI Tutor
   unicefComplianceTitle: {
-    en: 'UNICEF Guidance on AI & Children (v3.0 • Dec 2025) Compliant',
-    ha: 'Ya Dace da Ka’idojin UNICEF AI da Yara (v3.0 • Disamba 2025)',
-    yo: 'Ó Bá Ìlànà UNICEF AI fún Ọmọdé (v3.0 • Oṣù Kejìlá 2025) Mu',
-    ig: 'Ọ Dabara na Ntụziaka UNICEF AI na Ụmụaka (v3.0 • Disemba 2025)',
-    pcm: 'Follow UNICEF AI & Children Rules (v3.0 • Dec 2025)',
+    en: 'Child-Safe Educational AI Guardrails Active',
+    ha: 'Ka’idojin Kare Yara na AI Suna Aiki',
+    yo: 'Òfin Ààbò Ọmọdé fún AI Ń Ṣiṣẹ́',
+    ig: 'Iwu Nchekwa Ụmụaka maka AI Na-arụ Ọrụ',
+    pcm: 'Child-Safe AI Rules Dey Active',
   },
   askBtn: {
     en: 'Ask',
@@ -611,11 +611,11 @@ export const UI_DICT = {
 
   // Teacher Hub
   teacherHubBadge: {
-    en: 'Teacher & UNICEF DPG Impact Hub',
-    ha: 'Cibiyar Malami da Tasirin UNICEF DPG',
-    yo: 'Ibùdó Olùkọ́ àti Ìlọsíwájú UNICEF DPG',
-    ig: 'Ebe Onye Nkuzi na Mmetụta UNICEF DPG',
-    pcm: 'Teacher Studio & UNICEF DPG Hub',
+    en: 'Teacher Classroom & School Hub',
+    ha: 'Cibiyar Malami da Makaranta',
+    yo: 'Ibùdó Olùkọ́ àti Ilé-Ìwé',
+    ig: 'Ebe Onye Nkuzi na Ụlọ Akwụkwọ',
+    pcm: 'Teacher Classroom & School Hub',
   },
   teacherHubTitle: {
     en: 'Zero-PII Classroom Analytics & North–South Reach',
@@ -625,11 +625,11 @@ export const UI_DICT = {
     pcm: 'No-Name Class Tracking & Naija Reach',
   },
   teacherHubDesc: {
-    en: 'Track BKT STEM mastery and ORF literacy fluency locally with zero cloud dependency. Export anonymized telemetry for EMIS & UNICEF pilots.',
+    en: 'Track BKT STEM mastery and ORF literacy fluency locally with zero cloud dependency. Export anonymized reports for school & EMIS records.',
     ha: 'Bi diddigin kwarewar STEM (BKT) da karatu (ORF) a na’ura ba tare da intanet ba. Fitar da rahoto ba tare da sunaye ba.',
-    yo: 'Tọpa ìmọ̀ STEM (BKT) àti kíkà (ORF) lórí ẹ̀rọ láìlo íńtánẹ́ẹ̀tì. Fi àkọsílẹ̀ àìlórúkọ ránṣẹ́ fún EMIS & UNICEF.',
-    ig: 'Soro nghọta STEM (BKT) na ọgụgụ (ORF) n’enweghị ịntanetị. Zipụ data enweghị aha maka EMIS na UNICEF.',
-    pcm: 'Check how students sabi STEM and reading offline. You fit export report wey no get student real name for EMIS & UNICEF.',
+    yo: 'Tọpa ìmọ̀ STEM (BKT) àti kíkà (ORF) lórí ẹ̀rọ láìlo íńtánẹ́ẹ̀tì. Fi àkọsílẹ̀ àìlórúkọ ránṣẹ́ fún ilé-ìwé àti EMIS.',
+    ig: 'Soro nghọta STEM (BKT) na ọgụgụ (ORF) n’enweghị ịntanetị. Zipụ data enweghị aha maka ụlọ akwụkwọ na EMIS.',
+    pcm: 'Check how students sabi STEM and reading offline. You fit export report wey no get student real name for school & EMIS.',
   },
   exportCsvBtn: {
     en: 'Export Non-PII CSV',
@@ -709,11 +709,11 @@ export const UI_DICT = {
     pcm: 'Add Student',
   },
   dpgAuditTitle: {
-    en: 'DPG & UNICEF AI v3.0 Audit',
-    ha: 'Binciken DPG da UNICEF AI v3.0',
-    yo: 'Àyẹ̀wò DPG & UNICEF AI v3.0',
-    ig: 'Nnyocha DPG na UNICEF AI v3.0',
-    pcm: 'DPG & UNICEF AI v3.0 Check',
+    en: 'Privacy, Safety & Open Standards',
+    ha: 'Tsaro, Sirri da Ka’idojin Buɗaɗɗen Tsari',
+    yo: 'Ààbò, Ìpamọ́ àti Ìlànà Ṣíṣí Sílẹ̀',
+    ig: 'Nchekwa, Nzuzo na Ọkọlọtọ Mepee Emepe',
+    pcm: 'Safety, Privacy & Open Standards',
   },
   offlineStorageTitle: {
     en: 'Offline Storage Persistence',

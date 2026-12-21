@@ -174,10 +174,10 @@ export const UI_STRINGS: Record<string, LocalizedText> = {
     pcm: 'Show Small Clue',
   },
   aiDisclosure: {
-    en: 'UNICEF AI v3.0 Transparency Notice: You are interacting with SabiSTEM’s offline educational AI. It is not a human teacher, uses Socratic guidance, and stores zero personal data online.',
-    ha: 'Sanarwar Gaskiya ta UNICEF AI v3.0: Kana magana da AI na SabiSTEM wanda ke aiki ba tare da intanet ba. Ba malami ba ne na gaske, kuma ba ya tattara bayanai na sirri.',
-    yo: 'Ìfitónilétí UNICEF AI v3.0: Ìwọ ń bá AI SabiSTEM sọ̀rọ̀ láìsí íńtánẹ́ẹ̀tì. Kì í ṣe olùkọ́ ènìyàn, ó sì ń dáàbò bo ìpamọ́ rẹ.',
-    ig: 'Ọkwa UNICEF AI v3.0: Ị na-akparịta ụka na AI nke SabiSTEM na-adịghị mkpa ịntanetị. Ọ bụghị onye nkuzi mmadụ, ọ naghịkwa anakọta ozi nzuzo gị.',
-    pcm: 'UNICEF AI v3.0 Notice: Na SabiSTEM offline AI teacher you dey talk with—no be human being, and e no dey carry your personal info go internet.',
+    en: 'Child-Safe AI Transparency Notice: You are interacting with SabiSTEM’s offline educational AI. It is not a human teacher, uses Socratic guidance, and stores zero personal data online.',
+    ha: 'Sanarwar Gaskiya ta AI Mai Aminci: Kana magana da AI na SabiSTEM wanda ke aiki ba tare da intanet ba. Ba malami ba ne na gaske, kuma ba ya tattara bayanai na sirri.',
+    yo: 'Ìfitónilétí AI Tó Lójú Ààbò: Ìwọ ń bá AI SabiSTEM sọ̀rọ̀ láìsí íńtánẹ́ẹ̀tì. Kì í ṣe olùkọ́ ènìyàn, ó sì ń dáàbò bo ìpamọ́ rẹ.',
+    ig: 'Ọkwa AI Dị Nchebe: Ị na-akparịta ụka na AI nke SabiSTEM na-adịghị mkpa ịntanetị. Ọ bụghị onye nkuzi mmadụ, ọ naghịkwa anakọta ozi nzuzo gị.',
+    pcm: 'Safe AI Notice: Na SabiSTEM offline AI teacher you dey talk with—no be human being, and e no dey carry your personal info go internet.',
   },
 };

@@ -14,7 +14,7 @@ const UNSAFE_PATTERNS = [
 ];
 
 /**
- * Child-safety guardrail aligned to UNICEF Guidance on AI and Children v3.0 (Dec 2025).
+ * Child-safety guardrail aligned to Child-Safe Educational AI standards.
  * Blocks harmful, exploitative, or PII-soliciting prompts locally on-device.
  */
 export function checkChildSafety(query: string): SafetyCheckResult {

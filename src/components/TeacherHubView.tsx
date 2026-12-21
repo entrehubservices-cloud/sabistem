@@ -10,6 +10,7 @@ import {
   BookPlus,
   Send,
   BarChart3,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { NERDC_CLASSES } from '../data/nerdcCurriculum';
 import { LANGUAGES, pickText } from '../data/languages';
@@ -21,12 +22,14 @@ import {
   buildAnonymizedDpgJson,
   triggerFileDownload,
 } from '../storage/localDb';
+import { TeacherEnvironmentPanel } from './teacher/TeacherEnvironmentPanel';
 import { TeacherLessonBuilder } from './teacher/TeacherLessonBuilder';
 import { TeacherAssignmentManager } from './teacher/TeacherAssignmentManager';
 import { TeacherMinorityPackPanel } from './teacher/TeacherMinorityPackPanel';
 import {
   AssignmentSubmission,
   ClassId,
+  ClassroomEnvironmentConfig,
   CustomMinorityTerm,
   LanguageCode,
   Lesson,
@@ -36,10 +39,11 @@ import {
   StudentProfile,
 } from '../types/curriculum';
 
-export type TeacherSubTab = 'studio' | 'assignments' | 'analytics';
+export type TeacherSubTab = 'environment' | 'studio' | 'assignments' | 'analytics';
 
 interface TeacherHubViewProps {
   language: LanguageCode;
+  classroomEnv: ClassroomEnvironmentConfig;
   profiles: StudentProfile[];
   activeStudent: StudentProfile;
   allLessons: Lesson[];
@@ -47,6 +51,8 @@ interface TeacherHubViewProps {
   assignments: PracticeAssignment[];
   submissions: AssignmentSubmission[];
   customMinorityTerms: CustomMinorityTerm[];
+  onSaveEnvironment: (next: ClassroomEnvironmentConfig) => void;
+  onOpenStudentPortal: () => void;
   onSelectStudent: (studentId: string) => void;
   onAddStudent: (params: {
     alias: string;
@@ -64,6 +70,7 @@ interface TeacherHubViewProps {
 
 export const TeacherHubView: React.FC<TeacherHubViewProps> = ({
   language,
+  classroomEnv,
   profiles,
   activeStudent,
   allLessons,
@@ -71,6 +78,8 @@ export const TeacherHubView: React.FC<TeacherHubViewProps> = ({
   assignments,
   submissions,
   customMinorityTerms,
+  onSaveEnvironment,
+  onOpenStudentPortal,
   onSelectStudent,
   onAddStudent,
   onPublishLesson,
@@ -79,7 +88,7 @@ export const TeacherHubView: React.FC<TeacherHubViewProps> = ({
   onSyncBriefQueue,
   onAddCustomMinorityTerm,
 }) => {
-  const [subTab, setSubTab] = useState<TeacherSubTab>('studio');
+  const [subTab, setSubTab] = useState<TeacherSubTab>('environment');
   const [newAlias, setNewAlias] = useState('');
   const [newStateName, setNewStateName] = useState('Rivers');
   const [newClass, setNewClass] = useState<ClassId>('p4');
@@ -184,46 +193,69 @@ export const TeacherHubView: React.FC<TeacherHubViewProps> = ({
       </section>
 
       {/* Teacher Mode Sub-Navigation */}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-1.5 rounded-full bg-[#e8e8ed] p-1">
+        <button
+          type="button"
+          onClick={() => setSubTab('environment')}
+          className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition ${
+            subTab === 'environment'
+              ? 'bg-white text-[#1d1d1f] shadow-xs'
+              : 'text-[#6e6e73] hover:text-[#1d1d1f]'
+          }`}
+        >
+          <SlidersHorizontal className="h-3.5 w-3.5" />
+          <span>1. Classroom Setup</span>
+        </button>
+
         <button
           type="button"
           onClick={() => setSubTab('studio')}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition sm:text-sm ${
+          className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition ${
             subTab === 'studio'
-              ? 'bg-emerald-700 text-white shadow-xs'
-              : 'border border-stone-200 bg-white text-stone-700 hover:bg-stone-100'
+              ? 'bg-white text-[#1d1d1f] shadow-xs'
+              : 'text-[#6e6e73] hover:text-[#1d1d1f]'
           }`}
         >
-          <BookPlus className="h-4 w-4" />
-          <span>{tr('teacherSubLessonStudio', language)}</span>
+          <BookPlus className="h-3.5 w-3.5" />
+          <span>2. Lesson Studio</span>
         </button>
 
         <button
           type="button"
           onClick={() => setSubTab('assignments')}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition sm:text-sm ${
+          className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition ${
             subTab === 'assignments'
-              ? 'bg-emerald-700 text-white shadow-xs'
-              : 'border border-stone-200 bg-white text-stone-700 hover:bg-stone-100'
+              ? 'bg-white text-[#1d1d1f] shadow-xs'
+              : 'text-[#6e6e73] hover:text-[#1d1d1f]'
           }`}
         >
-          <Send className="h-4 w-4" />
-          <span>{tr('teacherSubAssignments', language)} ({assignments.length})</span>
+          <Send className="h-3.5 w-3.5" />
+          <span>3. Assign &amp; Sync ({assignments.length})</span>
         </button>
 
         <button
           type="button"
           onClick={() => setSubTab('analytics')}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition sm:text-sm ${
+          className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition ${
             subTab === 'analytics'
-              ? 'bg-emerald-700 text-white shadow-xs'
-              : 'border border-stone-200 bg-white text-stone-700 hover:bg-stone-100'
+              ? 'bg-white text-[#1d1d1f] shadow-xs'
+              : 'text-[#6e6e73] hover:text-[#1d1d1f]'
           }`}
         >
-          <BarChart3 className="h-4 w-4" />
-          <span>{tr('teacherSubAnalytics', language)}</span>
+          <BarChart3 className="h-3.5 w-3.5" />
+          <span>4. Analytics &amp; Minority Packs</span>
         </button>
       </div>
+
+      {subTab === 'environment' && (
+        <TeacherEnvironmentPanel
+          language={language}
+          environment={classroomEnv}
+          allLessons={allLessons}
+          onSaveEnvironment={onSaveEnvironment}
+          onOpenStudentPortal={onOpenStudentPortal}
+        />
+      )}
 
       {subTab === 'studio' && (
         <TeacherLessonBuilder
@@ -236,6 +268,7 @@ export const TeacherHubView: React.FC<TeacherHubViewProps> = ({
       {subTab === 'assignments' && (
         <TeacherAssignmentManager
           language={language}
+          classroomEnv={classroomEnv}
           allLessons={allLessons}
           customLessons={customLessons}
           assignments={assignments}
@@ -437,8 +470,8 @@ export const TeacherHubView: React.FC<TeacherHubViewProps> = ({
                   <span>Zero-PII IndexedDB + Non-PII Export</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                  <span>UNICEF AI v3.0 Guardrails</span>
+                  <CheckCircle2 className="h-4 w-4 text-[#0071e3]" />
+                  <span>Child-Safe AI Guardrails</span>
                 </li>
               </ul>
 

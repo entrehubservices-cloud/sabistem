@@ -20,7 +20,7 @@ import {
 } from '../ai/bktEngine';
 import {
   ClassId,
-  EducationTier,
+  ClassroomEnvironmentConfig,
   LanguageCode,
   Lesson,
   StudentProfile,
@@ -33,6 +33,7 @@ interface CurriculumViewProps {
   activeClassId: ClassId;
   onSelectClass: (classId: ClassId) => void;
   student: StudentProfile;
+  classroomEnv: ClassroomEnvironmentConfig;
   allLessons: Lesson[];
   onOpenLesson: (lessonId: string) => void;
 }
@@ -43,11 +44,15 @@ export const CurriculumView: React.FC<CurriculumViewProps> = ({
   activeClassId,
   onSelectClass,
   student,
+  classroomEnv,
   allLessons,
   onOpenLesson,
 }) => {
   const [subjectFilter, setSubjectFilter] = useState<'all' | SubjectId>('all');
 
+  const allowedClasses = NERDC_CLASSES.filter((c) =>
+    classroomEnv.assignedClasses.includes(c.id)
+  );
   const classDef = CLASS_BY_ID[activeClassId];
   const classLessons = allLessons.filter((l) => l.classId === activeClassId);
   const filteredLessons =
@@ -60,17 +65,15 @@ export const CurriculumView: React.FC<CurriculumViewProps> = ({
     allLessons,
     student.masteryMap
   );
-  const recommendation = recommendNextLesson(
+  const teacherPinnedLesson = classLessons.find((l) =>
+    classroomEnv.activeLessonIds.includes(l.id)
+  );
+  const bktRecommendation = recommendNextLesson(
     activeClassId,
     allLessons,
     student.masteryMap
   );
-
-  const tiers: Array<{ id: EducationTier; title: string }> = [
-    { id: 'lower-basic', title: tr('tierLower', language) },
-    { id: 'middle-basic', title: tr('tierMiddle', language) },
-    { id: 'upper-basic', title: tr('tierUpper', language) },
-  ];
+  const featuredLesson = teacherPinnedLesson ?? bktRecommendation?.lesson;
 
   return (
     <div className="space-y-9">
@@ -121,41 +124,36 @@ export const CurriculumView: React.FC<CurriculumViewProps> = ({
         </div>
       </section>
 
-      {/* Unified Class Selector Panel (One White Panel + Hairlines) */}
-      <section className="apple-panel grid divide-y divide-black/[0.07] md:grid-cols-3 md:divide-x md:divide-y-0">
-        {tiers.map((tier) => {
-          const tierClasses = NERDC_CLASSES.filter((c) => c.tier === tier.id);
-          return (
-            <div key={tier.id} className="p-4 sm:p-5">
-              <div className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-[#86868b]">
-                {tier.title}
-              </div>
-              <div className="grid grid-cols-3 gap-1.5">
-                {tierClasses.map((c) => {
-                  const isSelected = c.id === activeClassId;
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => onSelectClass(c.id)}
-                      className={`min-h-[40px] rounded-full px-2.5 py-2 text-xs font-semibold transition ${
-                        isSelected
-                          ? 'bg-[#1d1d1f] text-white'
-                          : 'bg-[#f5f5f7] text-[#424245] hover:bg-[#e8e8ed] hover:text-[#1d1d1f]'
-                      }`}
-                    >
-                      {pickText(c.labelByLang, language)}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })}
-      </section>
+      {/* Teacher-Assigned Class Switcher (Hidden when teacher manages a single class) */}
+      {allowedClasses.length > 1 && (
+        <section className="apple-panel flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+          <div className="text-xs font-semibold uppercase tracking-wider text-[#86868b]">
+            {classroomEnv.schoolName} · {tr('nerdcClassLabel', language)}
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {allowedClasses.map((c) => {
+              const isSelected = c.id === activeClassId;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => onSelectClass(c.id)}
+                  className={`min-h-[38px] rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+                    isSelected
+                      ? 'bg-[#1d1d1f] text-white'
+                      : 'bg-[#f5f5f7] text-[#424245] hover:bg-[#e8e8ed] hover:text-[#1d1d1f]'
+                  }`}
+                >
+                  {pickText(c.labelByLang, language)}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
-      {/* Signature Liquid-Glass CTA (Only Colored Block + Frosted Chip) */}
-      {recommendation && (
+      {/* Signature Liquid-Glass CTA (Teacher Active Topic or BKT Next Step) */}
+      {featuredLesson && (
         <section className="apple-cta relative overflow-hidden p-6 text-white sm:p-7">
           <div
             className="pointer-events-none absolute -top-12 -right-10 h-44 w-44 rounded-full bg-white/25 blur-3xl"
@@ -169,22 +167,24 @@ export const CurriculumView: React.FC<CurriculumViewProps> = ({
             <div className="space-y-1.5">
               <div className="glass-chip inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold text-white">
                 <Sparkles className="h-3.5 w-3.5" />
-                {UI_STRINGS.recommendedNext[language]}
+                {teacherPinnedLesson
+                  ? `${classroomEnv.teacherName} · Active Class Topic`
+                  : UI_STRINGS.recommendedNext[language]}
               </div>
               <h3 className="text-[clamp(18px,2.4vw,22px)] font-bold tracking-[-0.02em]">
-                {pickText(recommendation.lesson.title, language)}
+                {pickText(featuredLesson.title, language)}
               </h3>
               {bridgeMode && language !== 'en' && (
                 <p className="text-xs text-white/80">
                   {tr('englishExamBridgePrefix', language)}:{' '}
-                  {recommendation.lesson.title.en}
+                  {featuredLesson.title.en}
                 </p>
               )}
             </div>
 
             <button
               type="button"
-              onClick={() => onOpenLesson(recommendation.lesson.id)}
+              onClick={() => onOpenLesson(featuredLesson.id)}
               className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-[#1d1d1f] shadow-sm transition hover:bg-white/90"
             >
               <span>{UI_STRINGS.startLesson[language]}</span>

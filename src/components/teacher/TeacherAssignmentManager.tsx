@@ -18,6 +18,7 @@ import { QrCodeCard } from '../QrCodeCard';
 import {
   AssignmentSubmission,
   ClassId,
+  ClassroomEnvironmentConfig,
   LanguageCode,
   Lesson,
   OfflineClassroomPack,
@@ -26,6 +27,7 @@ import {
 
 interface TeacherAssignmentManagerProps {
   language: LanguageCode;
+  classroomEnv?: ClassroomEnvironmentConfig;
   allLessons: Lesson[];
   customLessons: Lesson[];
   assignments: PracticeAssignment[];
@@ -37,6 +39,7 @@ interface TeacherAssignmentManagerProps {
 
 export const TeacherAssignmentManager: React.FC<TeacherAssignmentManagerProps> = ({
   language,
+  classroomEnv,
   allLessons,
   customLessons,
   assignments,
@@ -133,6 +136,7 @@ export const TeacherAssignmentManager: React.FC<TeacherAssignmentManagerProps> =
       kind: 'SABI-PACK',
       exportedAt: new Date().toISOString(),
       schoolLocation: assignment.schoolLocation,
+      environment: classroomEnv,
       customLessons: includedCustomLessons,
       assignments: [assignment],
     });

@@ -224,11 +224,26 @@ export interface AssignmentSubmission {
   submittedAt: string;
 }
 
+export interface ClassroomEnvironmentConfig {
+  teacherName: string;
+  teacherPin: string;
+  schoolName: string;
+  stateName: string;
+  geopoliticalZone: GeopoliticalZone;
+  regionLabel: string;
+  registeredLocalLanguage: RegionalLanguageCode;
+  minorityPackId: MinorityPackId;
+  assignedClasses: ClassId[];
+  activeLessonIds: string[];
+  updatedAt: string;
+}
+
 export interface OfflineClassroomPack {
   version: 1;
   kind: 'SABI-PACK';
   exportedAt: string;
   schoolLocation: string;
+  environment?: ClassroomEnvironmentConfig;
   customLessons: Lesson[];
   assignments: PracticeAssignment[];
 }
