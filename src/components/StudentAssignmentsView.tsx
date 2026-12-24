@@ -183,8 +183,8 @@ export const StudentAssignmentsView: React.FC<StudentAssignmentsViewProps> = ({
           </label>
         </div>
         {packMsg && (
-          <div className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900">
-            ✅ {packMsg}
+          <div className="inline-flex items-center gap-1.5 rounded-[12px] bg-[#30d158]/10 px-3.5 py-2 text-xs font-semibold text-[#1d1d1f]">
+            <CheckCircle2 className="h-4 w-4 text-[#30d158]" /> {packMsg}
           </div>
         )}
         {packErr && (

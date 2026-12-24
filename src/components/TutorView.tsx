@@ -97,25 +97,25 @@ export const TutorView: React.FC<TutorViewProps> = ({
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
-      <div className="flex items-start gap-3 rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-xs text-emerald-950">
-        <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
-        <div className="space-y-1">
-          <div className="font-bold">
+    <div className="mx-auto max-w-[780px] space-y-5">
+      <div className="flex items-start gap-3 rounded-[18px] bg-white p-4 text-xs text-[#424245] shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_rgba(0,0,0,0.05)]">
+        <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#0071e3]" />
+        <div className="space-y-0.5">
+          <div className="font-semibold text-[#1d1d1f]">
             {tr('unicefComplianceTitle', language)}
           </div>
-          <p>{UI_STRINGS.aiDisclosure[language]}</p>
+          <p className="text-[#6e6e73]">{UI_STRINGS.aiDisclosure[language]}</p>
         </div>
       </div>
 
-      <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs sm:p-5">
-        <div className="mb-4 flex flex-wrap gap-2">
+      <div className="apple-panel p-5 sm:p-6">
+        <div className="mb-4 flex flex-wrap gap-1.5">
           {STARTERS.map((s, idx) => (
             <button
               key={idx}
               type="button"
               onClick={() => handleAsk(pickText(s, language))}
-              className="rounded-full border border-stone-200 bg-stone-50 px-3 py-1 text-xs font-medium text-stone-700 hover:border-emerald-300 hover:bg-emerald-50"
+              className="rounded-full bg-[#f5f5f7] px-3 py-1.5 text-xs font-medium text-[#424245] transition hover:bg-[#e8e8ed] hover:text-[#1d1d1f]"
             >
               {pickText(s, language)}
             </button>
@@ -129,16 +129,16 @@ export const TutorView: React.FC<TutorViewProps> = ({
               className={`flex ${t.role === 'user' ? 'justify-end' : 'justify-start'}`}
             >
               <div
-                className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm ${
+                className={`max-w-[85%] rounded-[18px] px-4 py-3 text-sm ${
                   t.role === 'user'
-                    ? 'bg-emerald-700 text-white'
+                    ? 'bg-[#0071e3] text-white'
                     : t.response?.blocked
-                      ? 'border border-amber-300 bg-amber-50 text-amber-950'
-                      : 'border border-stone-200 bg-stone-50 text-stone-900'
+                      ? 'bg-[#ff6b00]/10 text-[#1d1d1f]'
+                      : 'bg-[#f5f5f7] text-[#1d1d1f]'
                 }`}
               >
                 {t.role === 'ai' && (
-                  <div className="mb-1 flex items-center gap-1.5 text-[11px] font-bold text-emerald-800">
+                  <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-[#0071e3]">
                     <Bot className="h-3.5 w-3.5" />
                     <span>
                       {t.response?.disclosure ?? tr('navTutor', language)}
@@ -149,14 +149,14 @@ export const TutorView: React.FC<TutorViewProps> = ({
                 <p className="whitespace-pre-line leading-relaxed">{t.text}</p>
 
                 {t.response?.bridgeTerm && (
-                  <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50/80 px-2.5 py-1.5 text-xs font-semibold text-amber-900">
+                  <div className="mt-2 rounded-[10px] bg-white px-2.5 py-1.5 text-xs font-medium text-[#424245]">
                     {t.response.bridgeTerm}
                   </div>
                 )}
 
                 {t.response?.followUpQuestion && (
-                  <p className="mt-2 border-t border-stone-200 pt-2 text-xs font-medium text-stone-700">
-                    🤔 {t.response.followUpQuestion}
+                  <p className="mt-2 border-t border-black/[0.07] pt-2 text-xs font-medium text-[#424245]">
+                    {t.response.followUpQuestion}
                   </p>
                 )}
 
@@ -164,7 +164,7 @@ export const TutorView: React.FC<TutorViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onOpenLesson(t.response!.matchedLesson!.id)}
-                    className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-800"
+                    className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-[#0071e3] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#0066cc]"
                   >
                     <span>
                       {UI_STRINGS.startLesson[language]} ({t.response.matchedLesson.classId.toUpperCase()}):{' '}

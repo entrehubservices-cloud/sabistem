@@ -388,7 +388,7 @@ export const ReadingLabView: React.FC<ReadingLabViewProps> = ({
             </button>
           </div>
 
-          <div className="rounded-xl border border-stone-200 bg-[#FAF9F6] p-4 text-base leading-relaxed font-medium text-stone-900">
+          <div className="rounded-[14px] bg-[#f5f5f7] p-4 text-base leading-[1.85] font-medium text-[#1d1d1f]">
             {referenceText}
           </div>
 

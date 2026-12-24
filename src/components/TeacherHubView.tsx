@@ -149,15 +149,15 @@ export const TeacherHubView: React.FC<TeacherHubViewProps> = ({
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-2xs">
+      <section className="apple-panel flex flex-wrap items-center justify-between gap-4 p-6">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0071e3]">
             <Users className="h-3.5 w-3.5" /> {tr('teacherHubBadge', language)}
           </span>
-          <h2 className="mt-1.5 text-xl font-bold text-stone-900">
+          <h2 className="mt-1 text-[22px] font-bold tracking-[-0.02em] text-[#1d1d1f]">
             {tr('teacherHubTitle', language)}
           </h2>
-          <p className="text-sm text-stone-600">
+          <p className="text-sm text-[#6e6e73]">
             {tr('teacherHubDesc', language)}
           </p>
         </div>
@@ -172,7 +172,7 @@ export const TeacherHubView: React.FC<TeacherHubViewProps> = ({
                 'text/csv;charset=utf-8'
               )
             }
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-800"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#0071e3] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#0066cc]"
           >
             <Download className="h-3.5 w-3.5" /> {tr('exportCsvBtn', language)}
           </button>
@@ -185,7 +185,7 @@ export const TeacherHubView: React.FC<TeacherHubViewProps> = ({
                 'application/json'
               )
             }
-            className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3.5 py-2 text-xs font-bold text-stone-800 hover:bg-stone-100"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#f5f5f7] px-4 py-2 text-xs font-semibold text-[#1d1d1f] transition hover:bg-[#e8e8ed]"
           >
             <Download className="h-3.5 w-3.5" /> {tr('exportJsonBtn', language)}
           </button>
@@ -281,40 +281,40 @@ export const TeacherHubView: React.FC<TeacherHubViewProps> = ({
 
       {subTab === 'analytics' && (
         <div className="space-y-6">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-2xl border border-stone-200 bg-white p-4">
-              <div className="text-xs font-semibold text-stone-500">
+          <div className="apple-panel grid divide-y divide-black/[0.07] sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+            <div className="p-5">
+              <div className="text-xs font-medium text-[#86868b]">
                 {tr('pseudoLearnersLabel', language)}
               </div>
-              <div className="mt-1 text-2xl font-extrabold text-stone-900">{profiles.length}</div>
-              <div className="mt-1 text-xs text-stone-500">{tr('storedLocallySub', language)}</div>
+              <div className="tabular mt-1 text-2xl font-bold tracking-[-0.02em] text-[#1d1d1f]">{profiles.length}</div>
+              <div className="mt-1 text-xs text-[#6e6e73]">{tr('storedLocallySub', language)}</div>
             </div>
-            <div className="rounded-2xl border border-stone-200 bg-white p-4">
-              <div className="text-xs font-semibold text-stone-500">
+            <div className="p-5">
+              <div className="text-xs font-medium text-[#86868b]">
                 {tr('languageCoverageLabel', language)}
               </div>
-              <div className="mt-1 text-sm font-bold text-stone-900">
-                HA: {langCounts.ha} • YO: {langCounts.yo} • IG: {langCounts.ig} • PCM: {langCounts.pcm} • EN: {langCounts.en}
+              <div className="tabular mt-1 text-sm font-semibold text-[#1d1d1f]">
+                HA: {langCounts.ha} · YO: {langCounts.yo} · IG: {langCounts.ig} · PCM: {langCounts.pcm} · EN: {langCounts.en}
               </div>
-              <div className="mt-1 text-xs text-emerald-700">{tr('northSouthBridgeActive', language)}</div>
+              <div className="mt-1 text-xs text-[#0071e3]">{tr('northSouthBridgeActive', language)}</div>
             </div>
-            <div className="rounded-2xl border border-stone-200 bg-white p-4">
-              <div className="text-xs font-semibold text-stone-500">
+            <div className="p-5">
+              <div className="text-xs font-medium text-[#86868b]">
                 {tr('nerdcCoverageLabel', language)}
               </div>
-              <div className="mt-1 text-2xl font-extrabold text-emerald-800">
+              <div className="tabular mt-1 text-2xl font-bold tracking-[-0.02em] text-[#1d1d1f]">
                 9 / {allLessons.length}
               </div>
-              <div className="mt-1 text-xs text-stone-500">
-                +{customLessons.length} Custom Village Modules • {submissions.length} Submissions
+              <div className="mt-1 text-xs text-[#6e6e73]">
+                +{customLessons.length} Custom · {submissions.length} Submissions
               </div>
             </div>
-            <div className="rounded-2xl border border-stone-200 bg-white p-4">
-              <div className="text-xs font-semibold text-stone-500">
+            <div className="p-5">
+              <div className="text-xs font-medium text-[#86868b]">
                 {tr('remediationAlertsLabel', language)}
               </div>
-              <div className="mt-1 text-2xl font-extrabold text-amber-700">{alerts.length}</div>
-              <div className="mt-1 text-xs text-stone-500">{tr('remediationSub', language)}</div>
+              <div className="tabular mt-1 text-2xl font-bold tracking-[-0.02em] text-[#ff6b00]">{alerts.length}</div>
+              <div className="mt-1 text-xs text-[#6e6e73]">{tr('remediationSub', language)}</div>
             </div>
           </div>
 

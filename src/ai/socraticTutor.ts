@@ -184,7 +184,7 @@ export function askSocraticTutor(
 
     return {
       blocked: false,
-      reply: `${pickText(section.explanation, lang)}\n\n🇳🇬 ${pickText(section.nigerianContext, lang)}`,
+      reply: `${pickText(section.explanation, lang)}\n\n${pickText(section.nigerianContext, lang)}`,
       bridgeTerm: englishBridge,
       matchedLesson: bestLesson,
       followUpQuestion: socraticPrompt[lang],
