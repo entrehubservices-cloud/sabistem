@@ -15,8 +15,8 @@ export default defineConfig({
         short_name: 'SabiSTEM',
         description:
           'Offline-first Open-Source STEM & Literacy Platform aligned to Nigeria NERDC Basic Education Curriculum (Hausa, Yorùbá, Igbo, Nigerian Pidgin, English + 6 Community Minority Packs across all 37 states).',
-        theme_color: '#f5f5f7',
-        background_color: '#f5f5f7',
+        theme_color: '#0F766E',
+        background_color: '#F7F8FA',
         display: 'standalone',
         scope: '/',
         start_url: '/',

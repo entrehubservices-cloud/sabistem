@@ -117,6 +117,9 @@ export interface Lesson {
   classId: ClassId;
   subject: SubjectId;
   nerdcCode: string;
+  term?: 1 | 2 | 3;
+  topic?: string;
+  sequenceOrder?: number;
   estimatedMinutes: number;
   prerequisiteIds: string[];
   labType: InteractiveLabType;
@@ -130,6 +133,23 @@ export interface Lesson {
   keyTermIds: string[];
   readingPassage: ReadingPassage;
   quiz: QuizQuestion[];
+}
+
+export interface TeacherGuide {
+  lessonId: string;
+  durationMinutes: number;
+  materialsNeeded: string[];
+  teachingSteps: string[];
+  bilingualTip: string;
+  commonMisconception: string;
+  differentiationNote: string;
+}
+
+export interface LessonProgressRecord {
+  currentStep: number;
+  completed: boolean;
+  completedAt?: string;
+  updatedAt: string;
 }
 
 export interface StemLexiconEntry {
@@ -190,11 +210,13 @@ export interface StudentProfile {
   preferredLanguage: LanguageCode;
   bridgeMode: boolean;
   masteryMap: Record<string, TopicMasteryState>;
+  lessonProgressMap?: Record<string, LessonProgressRecord>;
   orfHistory: OrfAttempt[];
   createdAt: string;
 }
 
 export type SyncStatus = 'local-only' | 'queued-for-sync' | 'synced';
+export type AssignmentStatus = 'active' | 'withdrawn';
 
 export interface PracticeAssignment {
   id: string;
@@ -208,6 +230,8 @@ export interface PracticeAssignment {
   requireReadingLab: boolean;
   dueDate: string;
   createdAt: string;
+  updatedAt?: string;
+  status?: AssignmentStatus;
   syncStatus: SyncStatus;
 }
 

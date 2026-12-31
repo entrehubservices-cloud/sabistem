@@ -2,6 +2,15 @@
 
 All notable changes to **SabiSTEM** are documented in this file.
 
+## [0.3.0-ui-redesign] — 2027-01-01 (Branch: `ui-ux-redesign`)
+
+### Mobile-First UI/UX & Accessibility Redesign
+- **Design System v2.0 (`DESIGN_SYSTEM.md`, `src/index.css`):** Replaced GPU-heavy glass blur with crisp high-contrast `#F7F8FA` / `#FFFFFF` surfaces, `#0F766E` SabiSTEM brand teal, `#1D4ED8` action blue, `44×44px` minimum touch targets, visible `:focus-visible` outlines, Skip-to-main-content link, and full `prefers-reduced-motion` support targeting WCAG 2.2 AA.
+- **Unified Mobile-First `AppShell` (`src/components/AppShell.tsx`):** Fixed bottom navigation bar on mobile (`<768px`) and fixed `240px` left sidebar on tablet/desktop (`>=768px`) with zero horizontal scrolling.
+- **Redesigned 4-Tab Student App (`Home`, `My Lessons`, `Progress`, `Profile`):** Prominent `Continue Learning` resume CTA, strict data-layer assigned-only lesson visibility (`src/data/accessControl.ts`), step-by-step `LessonPlayer` (`Learn` → `Activity` → `Quiz` → `Finish` with `Previous`, `Next`, `Resume`, `Complete`, and local save confirmation), real progress tracking, and `SABI-PACK`/`SABI-DONE` offline transfer tools.
+- **Redesigned 5-Tab Teacher App (`Dashboard`, `Classes`, `Lesson Library`, `Reports`, `Settings`):** Authorized-class Dashboard & Quick Actions, Class roster & offline transfer with duplicate prevention (`mergeUniqueAssignments`, `mergeUniqueSubmissions`), NERDC Lesson Library (`Lower`/`Middle`/`Upper Basic` + Class/Subject/Term/Topic filters + separate `TeacherGuide` panels in `src/data/teacherGuides.ts` + safe assignment withdrawal preserving completed submissions), real-record Reports with accessible charts, and Settings.
+- **Regression Coverage:** Added `src/ai/__tests__/uiRedesignAccess.test.ts` (35/35 total Vitest tests passing).
+
 ## [0.2.0-pre-pilot] — 2026-12-31 (Branch: `pre-pilot-readiness`)
 
 ### Licensing & Dependencies

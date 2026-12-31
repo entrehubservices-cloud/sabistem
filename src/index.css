@@ -1,148 +1,84 @@
 @import "tailwindcss";
 
 :root {
-  /* Apple Liquid Glass — Neutrals */
-  --bg: #f5f5f7;
-  --surface: #ffffff;
-  --hover: #fbfbfd;
-  --text: #1d1d1f;
-  --text-body: #424245;
-  --text-2: #6e6e73;
-  --text-3: #86868b;
-  --text-4: #aeaeb2;
-  --faint: #d2d2d7;
-  --hairline: rgba(0, 0, 0, 0.07);
-  --track: #e8e8ed;
+  /* SabiSTEM Design System v2.0 — WCAG 2.2 AA High-Contrast Tokens */
+  --sabi-bg: #f7f8fa;
+  --sabi-surface: #ffffff;
+  --sabi-surface-subtle: #f1f5f9;
+  --sabi-border: #cbd5e1;
+  --sabi-border-subtle: #e2e8f0;
+  --sabi-ink: #0f172a;
+  --sabi-ink-muted: #475569;
 
-  /* Apple Liquid Glass — Accents (restrained) */
-  --accent: #0071e3;
-  --accent-link: #0066cc;
-  --indigo: #5e5ce6;
-  --heat: #ff6b00;
-  --heat-bg: rgba(255, 107, 0, 0.1);
-  --live: #30d158;
+  --sabi-brand: #0f766e;
+  --sabi-brand-hover: #115e59;
+  --sabi-brand-soft: #f0fdfa;
 
-  /* Signature CTA Gradient */
-  --grad-cta: linear-gradient(135deg, #0071e3 0%, #5e5ce6 100%);
+  --sabi-action: #1d4ed8;
+  --sabi-action-hover: #1e40af;
+  --sabi-success: #15803d;
+  --sabi-warning: #b45309;
+  --sabi-danger: #b91c1c;
 
-  /* Type */
-  --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display',
-    'Helvetica Neue', system-ui, sans-serif;
-  --mono: ui-monospace, 'SF Mono', Menlo, monospace;
-
-  /* Radius Tiers */
-  --r-pill: 999px;
-  --r-chip: 6px;
-  --r-thumb: 12px;
-  --r-sheet: 16px;
-  --r-card: 18px;
-  --r-panel: 22px;
-  --r-hero: 26px;
-
-  /* Two-layer Shadows */
-  --sh-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.05);
-  --sh-panel: 0 1px 3px rgba(0, 0, 0, 0.05), 0 14px 40px rgba(0, 0, 0, 0.05);
-  --sh-lift: 0 12px 32px rgba(0, 0, 0, 0.1);
-  --sh-cta: 0 20px 54px rgba(0, 113, 227, 0.24);
-  --sh-overlay: 0 2px 8px rgba(0, 0, 0, 0.1), 0 30px 80px rgba(0, 0, 0, 0.24);
-
-  /* Motion Curves */
-  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
-  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 @layer base {
   html {
-    font-optical-sizing: auto;
+    font-size: 16px;
+    overflow-x: hidden;
   }
 
   body {
-    font-family: var(--font);
-    background-color: var(--bg);
-    color: var(--text);
+    font-family: var(--font-sans);
+    background-color: var(--sabi-bg);
+    color: var(--sabi-ink);
+    line-height: 1.55;
     -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-    line-height: 1.6;
+    overflow-x: hidden;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--sabi-action);
+    outline-offset: 2px;
   }
 }
 
-/* Liquid Glass — ONLY on overlapping surfaces (sticky nav, overlays, colored CTA chips) */
-.glass-nav {
-  background: rgba(245, 245, 247, 0.72);
-  backdrop-filter: saturate(180%) blur(20px);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  border-bottom: 1px solid transparent;
-  transition: border-color 0.28s var(--ease-out-quart),
-    box-shadow 0.28s var(--ease-out-quart);
+.sabi-surface {
+  background-color: var(--sabi-surface);
+  border: 1px solid var(--sabi-border-subtle);
+  border-radius: 12px;
 }
 
-.glass-nav.scrolled {
-  border-bottom-color: var(--hairline);
-  box-shadow: 0 1px 12px rgba(0, 0, 0, 0.04);
-}
-
-.glass-chip {
-  background: rgba(255, 255, 255, 0.16);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-}
-
-.apple-panel {
-  background: var(--surface);
-  border-radius: var(--r-panel);
-  box-shadow: var(--sh-panel);
-}
-
+/* Preserve compatibility with existing sub-components while keeping flat, GPU-light surfaces */
+.apple-panel,
 .apple-card {
-  background: var(--surface);
-  border-radius: var(--r-card);
-  box-shadow: var(--sh-card);
-  transition: transform 0.2s var(--ease-out-quart),
-    box-shadow 0.2s var(--ease-out-quart);
-}
-
-.apple-card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--sh-lift);
-}
-
-.apple-cta {
-  background: var(--grad-cta);
-  border-radius: var(--r-hero);
-  box-shadow: var(--sh-cta);
-}
-
-.apple-overlay {
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: saturate(180%) blur(24px);
-  -webkit-backdrop-filter: saturate(180%) blur(24px);
-  border-radius: var(--r-panel);
-  box-shadow: var(--sh-overlay);
+  background-color: var(--sabi-surface);
+  border: 1px solid var(--sabi-border-subtle);
+  border-radius: 12px;
 }
 
 .tabular {
   font-variant-numeric: tabular-nums;
 }
 
-.live-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background: var(--live);
-  animation: pulse-dot 2.2s infinite;
+.skip-link {
+  position: absolute;
+  top: -100px;
+  left: 12px;
+  z-index: 100;
+  background: var(--sabi-ink);
+  color: #ffffff;
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
 }
 
-@keyframes pulse-dot {
-  0% {
-    box-shadow: 0 0 0 0 rgba(48, 209, 88, 0.5);
-  }
-  70% {
-    box-shadow: 0 0 0 6px rgba(48, 209, 88, 0);
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgba(48, 209, 88, 0);
-  }
+.skip-link:focus {
+  top: 12px;
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -153,6 +89,7 @@
   scrollbar-width: none;
 }
 
+/* Gentle SVG visual-aid animations (automatically disabled under prefers-reduced-motion) */
 @keyframes flowDash {
   to {
     stroke-dashoffset: -24;
@@ -165,35 +102,31 @@
     transform: translateY(0px);
   }
   50% {
-    transform: translateY(-6px);
+    transform: translateY(-5px);
   }
 }
 
 @keyframes pulseBeacon {
   0%,
   100% {
-    opacity: 0.35;
-    transform: scale(0.96);
+    opacity: 0.45;
   }
   50% {
-    opacity: 0.9;
-    transform: scale(1.04);
+    opacity: 0.95;
   }
 }
 
 .animate-flow-dash {
   stroke-dasharray: 6 6;
-  animation: flowDash 1s linear infinite;
+  animation: flowDash 1.2s linear infinite;
 }
 
 .animate-float-slow {
-  animation: floatSlow 2.6s ease-in-out infinite;
+  animation: floatSlow 2.8s ease-in-out infinite;
 }
 
 .animate-pulse-beacon {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: pulseBeacon 1.8s ease-in-out infinite;
+  animation: pulseBeacon 2s ease-in-out infinite;
 }
 
 .paused-animations * {
@@ -207,14 +140,6 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
-  }
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .glass-nav,
-  .apple-overlay {
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    background: var(--surface);
+    scroll-behavior: auto !important;
   }
 }

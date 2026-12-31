@@ -551,7 +551,7 @@ describe('4. Offline Storage Resilience, Quota Fallback & SABI-PACK / SABI-DONE 
       assignments: SEED_ASSIGNMENTS,
     });
     const pack = decodeOfflinePack(packStr);
-    expect(pack.assignments.length).toBe(1);
+    expect(pack.assignments.length).toBe(SEED_ASSIGNMENTS.length);
 
     const receiptStr = encodeCompletionReceipt({
       version: 1,

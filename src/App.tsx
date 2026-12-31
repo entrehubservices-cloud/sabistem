@@ -1,17 +1,37 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Header, ActiveTab } from './components/Header';
-import { CurriculumView } from './components/CurriculumView';
+import {
+  BarChart3,
+  BookOpen,
+  Home,
+  LayoutDashboard,
+  Library,
+  Settings,
+  TrendingUp,
+  User,
+  Users,
+} from 'lucide-react';
+import { AppShell, NavItem } from './components/AppShell';
 import { LessonPlayer } from './components/LessonPlayer';
-import { ReadingLabView } from './components/ReadingLabView';
-import { LexiconTranslatorView } from './components/LexiconTranslatorView';
-import { TutorView } from './components/TutorView';
-import { TeacherHubView } from './components/TeacherHubView';
 import { TeacherLoginView } from './components/teacher/TeacherLoginView';
-import { StudentAssignmentsView } from './components/StudentAssignmentsView';
+import { StudentHomeView } from './components/student/StudentHomeView';
+import { StudentLessonsView } from './components/student/StudentLessonsView';
+import { StudentProgressView } from './components/student/StudentProgressView';
+import { StudentProfileView } from './components/student/StudentProfileView';
+import { TeacherDashboardView } from './components/teacher/TeacherDashboardView';
+import { TeacherClassesView } from './components/teacher/TeacherClassesView';
+import { TeacherLessonLibraryView } from './components/teacher/TeacherLessonLibraryView';
+import { TeacherReportsView } from './components/teacher/TeacherReportsView';
+import { TeacherSettingsView } from './components/teacher/TeacherSettingsView';
 import { ALL_LESSONS } from './data/nerdcCurriculum';
 import { getStateInfo } from './data/nigeriaRegions';
-import { tr } from './data/uiTranslations';
 import { DEFAULT_BKT_PARAMS, updateMastery } from './ai/bktEngine';
+import {
+  canStudentAccessLesson,
+  isClassAuthorizedForTeacher,
+  mergeUniqueAssignments,
+  mergeUniqueLessons,
+  mergeUniqueSubmissions,
+} from './data/accessControl';
 import {
   broadcastClassroomEvent,
   subscribeClassroomEvents,
@@ -34,7 +54,6 @@ import {
   loadClassroomEnvironment,
   loadCustomMinorityTerms,
   loadProfiles,
-  markAssignmentsSynced,
   saveActiveStudentId,
   saveAssignment,
   saveClassroomEnvironment,
@@ -58,6 +77,9 @@ import {
   RegionalLanguageCode,
   StudentProfile,
 } from './types/curriculum';
+
+type StudentNavId = 'home' | 'lessons' | 'progress' | 'profile';
+type TeacherNavId = 'dashboard' | 'classes' | 'library' | 'reports' | 'settings';
 
 const VALID_CLASSES: ClassId[] = [
   'p1',
@@ -96,16 +118,20 @@ export const App: React.FC = () => {
     useState<PracticeAssignment[]>(SEED_ASSIGNMENTS);
   const [submissions, setSubmissions] =
     useState<AssignmentSubmission[]>(SEED_SUBMISSIONS);
-
-  const [activeTab, setActiveTab] = useState<ActiveTab>('curriculum');
-  const [activeLessonId, setActiveLessonId] = useState<string | null>(null);
-  const [lessonPracticeEnglish, setLessonPracticeEnglish] = useState(false);
-  const [readingInitialLessonId, setReadingInitialLessonId] = useState<
-    string | undefined
-  >(undefined);
   const [customMinorityTerms, setCustomMinorityTerms] = useState<
     CustomMinorityTerm[]
   >([]);
+
+  const [studentNav, setStudentNav] = useState<StudentNavId>('home');
+  const [teacherNav, setTeacherNav] = useState<TeacherNavId>('dashboard');
+  const [activeLessonId, setActiveLessonId] = useState<string | null>(null);
+  const [lessonPracticeEnglish, setLessonPracticeEnglish] = useState(false);
+  const [lessonsInitialTool, setLessonsInitialTool] = useState<
+    'assigned' | 'reading' | 'glossary' | 'helper'
+  >('assigned');
+  const [readingInitialLessonId, setReadingInitialLessonId] = useState<
+    string | undefined
+  >(undefined);
   const [isOnline, setIsOnline] = useState<boolean>(
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
@@ -118,15 +144,15 @@ export const App: React.FC = () => {
     setRole(nextRole);
     setActiveLessonId(null);
     if (nextRole === 'student') {
-      setActiveTab('curriculum');
+      setStudentNav('home');
+    } else {
+      setTeacherAuthed(getValidTeacherSession() !== null);
     }
   };
 
   const ensureActiveTeacherSession = (): boolean => {
     const valid = getValidTeacherSession() !== null;
-    if (!valid) {
-      setTeacherAuthed(false);
-    }
+    if (!valid) setTeacherAuthed(false);
     return valid;
   };
 
@@ -143,31 +169,23 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  // Automatic 15-minute inactivity session lock & visibility re-check for Teacher Portal
+  // Automatic 15-minute inactivity session lock for Teacher Portal
   useEffect(() => {
     if (!teacherAuthed) return;
-
     let lastTouch = 0;
     const onActivity = () => {
       const now = Date.now();
       if (now - lastTouch < 15_000) return;
       lastTouch = now;
-      if (!touchTeacherSessionActivity(now)) {
-        setTeacherAuthed(false);
-      }
+      if (!touchTeacherSessionActivity(now)) setTeacherAuthed(false);
     };
-
     const onCheckExpiry = () => {
-      if (getValidTeacherSession() === null) {
-        setTeacherAuthed(false);
-      }
+      if (getValidTeacherSession() === null) setTeacherAuthed(false);
     };
-
     window.addEventListener('pointerdown', onActivity, { passive: true });
     window.addEventListener('keydown', onActivity);
     document.addEventListener('visibilitychange', onCheckExpiry);
     const watchdog = window.setInterval(onCheckExpiry, 15_000);
-
     return () => {
       window.removeEventListener('pointerdown', onActivity);
       window.removeEventListener('keydown', onActivity);
@@ -209,8 +227,6 @@ export const App: React.FC = () => {
       loadClassroomEnvironment(),
       isTeacherEnrolled(),
     ]).then(([{ profiles: loaded, activeId }, loadedEnv, enrolledOnDevice]) => {
-      // Only allow URL query params (?state=Kano&classes=p6) to initialize student-only tablets
-      // that do NOT have a local enrolled teacher account, preventing URL tampering on shared teacher devices.
       let resolvedEnv = loadedEnv;
       if (typeof window !== 'undefined' && !enrolledOnDevice) {
         const qs = new URLSearchParams(window.location.search);
@@ -275,7 +291,6 @@ export const App: React.FC = () => {
   const rawActiveStudent =
     profiles.find((p) => p.id === activeStudentId) ?? profiles[0];
 
-  // Propagate Teacher's Classroom Environment to Students under their jurisdiction
   const activeStudent: StudentProfile = useMemo(() => {
     if (role === 'teacher') return rawActiveStudent;
     const validClassId = classroomEnv.assignedClasses.includes(
@@ -320,39 +335,25 @@ export const App: React.FC = () => {
     updateActiveStudent((s) => ({ ...s, bridgeMode: !s.bridgeMode }));
   };
 
-  const handleSelectClass = (classId: ClassId) => {
-    updateActiveStudent((s) => ({ ...s, classId }));
-    setActiveLessonId(null);
-  };
-
-  const handleSaveClassroomEnv = (nextEnv: ClassroomEnvironmentConfig) => {
-    if (!ensureActiveTeacherSession()) return;
-    setClassroomEnv(nextEnv);
-    // Sync all profiles' preferred local language & class under jurisdiction cleanly
-    setProfiles((prev) =>
-      prev.map((p) => {
-        const updated: StudentProfile = {
-          ...p,
-          stateName: nextEnv.stateName,
-          geopoliticalZone: nextEnv.geopoliticalZone,
-          regionLabel: nextEnv.regionLabel,
-          registeredLocalLanguage: nextEnv.registeredLocalLanguage,
-          minorityPackId: nextEnv.minorityPackId,
-          classId: nextEnv.assignedClasses.includes(p.classId)
-            ? p.classId
-            : nextEnv.assignedClasses[0],
-          preferredLanguage:
-            p.preferredLanguage === 'en'
-              ? 'en'
-              : nextEnv.registeredLocalLanguage,
-        };
-        void saveProfile(updated);
-        return updated;
-      })
-    );
-    void saveClassroomEnvironment(nextEnv).then(() => {
-      broadcastClassroomEvent({ type: 'env-updated' });
-    });
+  const handleStepProgress = (
+    lessonId: string,
+    stepIndex: number,
+    completed: boolean
+  ) => {
+    updateActiveStudent((s) => ({
+      ...s,
+      lessonProgressMap: {
+        ...(s.lessonProgressMap ?? {}),
+        [lessonId]: {
+          currentStep: stepIndex,
+          completed: completed || Boolean(s.lessonProgressMap?.[lessonId]?.completed),
+          completedAt: completed
+            ? new Date().toISOString()
+            : s.lessonProgressMap?.[lessonId]?.completedAt,
+          updatedAt: new Date().toISOString(),
+        },
+      },
+    }));
   };
 
   const handleRecordQuizAnswer = (
@@ -362,7 +363,6 @@ export const App: React.FC = () => {
     const prevState = rawActiveStudent.masteryMap[lessonId];
     const prior = prevState?.probability ?? DEFAULT_BKT_PARAMS.pInit;
     const nextProb = updateMastery(prior, isCorrect);
-
     updateActiveStudent((s) => {
       const existing = s.masteryMap[lessonId];
       return {
@@ -379,7 +379,6 @@ export const App: React.FC = () => {
         },
       };
     });
-
     return nextProb;
   };
 
@@ -390,11 +389,44 @@ export const App: React.FC = () => {
     }));
   };
 
-  const handleSelectStudent = (studentId: string) => {
+  // Data-layer guard: students can ONLY open lessons assigned to their class
+  const openAssignedLessonForStudent = (
+    lessonId: string,
+    requireEnglish = false
+  ) => {
+    if (!canStudentAccessLesson(activeStudent, lessonId, assignments)) {
+      return;
+    }
+    setLessonPracticeEnglish(requireEnglish);
+    setActiveLessonId(lessonId);
+    setStudentNav('lessons');
+  };
+
+  // Teacher-guarded handlers (verified active PBKDF2 session + authorized classes)
+  const handleSaveClassroomEnv = (nextEnv: ClassroomEnvironmentConfig) => {
     if (!ensureActiveTeacherSession()) return;
-    setActiveStudentId(studentId);
-    setActiveLessonId(null);
-    void saveActiveStudentId(studentId);
+    setClassroomEnv(nextEnv);
+    setProfiles((prev) =>
+      prev.map((p) => {
+        const updated: StudentProfile = {
+          ...p,
+          stateName: nextEnv.stateName,
+          geopoliticalZone: nextEnv.geopoliticalZone,
+          regionLabel: nextEnv.regionLabel,
+          registeredLocalLanguage: nextEnv.registeredLocalLanguage,
+          minorityPackId: nextEnv.minorityPackId,
+          preferredLanguage:
+            p.preferredLanguage === 'en'
+              ? 'en'
+              : nextEnv.registeredLocalLanguage,
+        };
+        void saveProfile(updated);
+        return updated;
+      })
+    );
+    void saveClassroomEnvironment(nextEnv).then(() => {
+      broadcastClassroomEvent({ type: 'env-updated' });
+    });
   };
 
   const handleAddStudent = (params: {
@@ -405,6 +437,7 @@ export const App: React.FC = () => {
     minorityPackId: MinorityPackId;
   }) => {
     if (!ensureActiveTeacherSession()) return;
+    if (!isClassAuthorizedForTeacher(params.classId, classroomEnv)) return;
     const created = createPseudonymousProfile({
       alias: params.alias,
       stateName: params.stateName,
@@ -414,9 +447,55 @@ export const App: React.FC = () => {
       minorityPackId: params.minorityPackId,
     });
     setProfiles((prev) => [...prev, created]);
-    setActiveStudentId(created.id);
     void saveProfile(created);
     void saveActiveStudentId(created.id);
+  };
+
+  const handlePublishCustomLesson = (lesson: Lesson) => {
+    if (!ensureActiveTeacherSession()) return;
+    setCustomLessons((prev) => mergeUniqueLessons(prev, [lesson]).merged);
+    void saveCustomLesson(lesson).then(() => {
+      broadcastClassroomEvent({ type: 'pack-updated' });
+    });
+  };
+
+  const handleCreateAssignment = (assignment: PracticeAssignment) => {
+    if (!ensureActiveTeacherSession()) return;
+    if (!isClassAuthorizedForTeacher(assignment.classId, classroomEnv)) return;
+    setAssignments((prev) => mergeUniqueAssignments(prev, [assignment]).merged);
+    void saveAssignment(assignment).then(() => {
+      broadcastClassroomEvent({ type: 'pack-updated' });
+    });
+  };
+
+  const handleUpdateAssignment = (assignment: PracticeAssignment) => {
+    if (!ensureActiveTeacherSession()) return;
+    if (!isClassAuthorizedForTeacher(assignment.classId, classroomEnv)) return;
+    setAssignments((prev) =>
+      prev.map((a) => (a.id === assignment.id ? assignment : a))
+    );
+    void saveAssignment(assignment).then(() => {
+      broadcastClassroomEvent({ type: 'pack-updated' });
+    });
+  };
+
+  const handleWithdrawAssignment = (assignmentId: string) => {
+    if (!ensureActiveTeacherSession()) return;
+    const target = assignments.find((a) => a.id === assignmentId);
+    if (!target || !isClassAuthorizedForTeacher(target.classId, classroomEnv)) {
+      return;
+    }
+    const withdrawn: PracticeAssignment = {
+      ...target,
+      status: 'withdrawn',
+      updatedAt: new Date().toISOString(),
+    };
+    setAssignments((prev) =>
+      prev.map((a) => (a.id === assignmentId ? withdrawn : a))
+    );
+    void saveAssignment(withdrawn).then(() => {
+      broadcastClassroomEvent({ type: 'pack-updated' });
+    });
   };
 
   const handleAddCustomMinorityTerm = (term: CustomMinorityTerm) => {
@@ -430,27 +509,12 @@ export const App: React.FC = () => {
     void saveCustomMinorityTerm(term);
   };
 
-  const handlePublishCustomLesson = (lesson: Lesson) => {
-    if (!ensureActiveTeacherSession()) return;
-    setCustomLessons((prev) => {
-      const filtered = prev.filter((x) => x.id !== lesson.id);
-      return [...filtered, lesson];
-    });
-    void saveCustomLesson(lesson).then(() => {
-      broadcastClassroomEvent({ type: 'pack-updated' });
-    });
-  };
+  const handleImportPackStudent = (pack: OfflineClassroomPack) => {
+    const lessonRes = mergeUniqueLessons(customLessons, pack.customLessons);
+    const assignRes = mergeUniqueAssignments(assignments, pack.assignments);
+    setCustomLessons(lessonRes.merged);
+    setAssignments(assignRes.merged);
 
-  const handleCreateAssignment = (assignment: PracticeAssignment) => {
-    if (!ensureActiveTeacherSession()) return;
-    setAssignments((prev) => [assignment, ...prev]);
-    void saveAssignment(assignment).then(() => {
-      broadcastClassroomEvent({ type: 'pack-updated' });
-    });
-  };
-
-  const handleImportPack = (pack: OfflineClassroomPack) => {
-    // Student pack import: only update local classroom environment if no local teacher is enrolled on this device
     void isTeacherEnrolled().then((enrolledOnDevice) => {
       const packToPersist: OfflineClassroomPack = enrolledOnDevice
         ? { ...pack, environment: undefined }
@@ -458,59 +522,41 @@ export const App: React.FC = () => {
       if (packToPersist.environment) {
         setClassroomEnv(packToPersist.environment);
       }
-      setCustomLessons((prev) => {
-        const map = new Map(prev.map((l) => [l.id, l]));
-        for (const cl of packToPersist.customLessons) map.set(cl.id, cl);
-        return Array.from(map.values());
-      });
-      setAssignments((prev) => {
-        const map = new Map(prev.map((a) => [a.id, a]));
-        for (const a of packToPersist.assignments) map.set(a.id, a);
-        return Array.from(map.values());
-      });
       void importClassroomPackToDb(packToPersist).then(() => {
         broadcastClassroomEvent({ type: 'pack-updated' });
       });
     });
+
+    return {
+      addedAssignments: assignRes.addedCount,
+      skippedDuplicates: assignRes.skippedDuplicates,
+    };
   };
 
   const handleSaveStudentSubmission = (sub: AssignmentSubmission) => {
-    setSubmissions((prev) => {
-      const filtered = prev.filter((x) => x.id !== sub.id);
-      return [sub, ...filtered];
-    });
-    void saveSubmission(sub).then(() => {
-      broadcastClassroomEvent({ type: 'submission-updated' });
-    });
-  };
-
-  const handleImportTeacherSubmission = (sub: AssignmentSubmission) => {
-    if (!ensureActiveTeacherSession()) return;
-    handleSaveStudentSubmission(sub);
-  };
-
-  const handleSyncBriefQueue = () => {
-    if (!ensureActiveTeacherSession()) return;
-    void markAssignmentsSynced(assignments).then((updated) => {
-      setAssignments(updated);
-      broadcastClassroomEvent({ type: 'pack-updated' });
-    });
-  };
-
-  const openLessonFromAnywhere = (
-    lessonId: string,
-    requireEnglish = false
-  ) => {
-    const found = combinedLessons.find((l) => l.id === lessonId);
-    if (found) {
-      updateActiveStudent((s) => ({ ...s, classId: found.classId }));
-      setLessonPracticeEnglish(requireEnglish);
-      setActiveLessonId(found.id);
-      setActiveTab('curriculum');
+    const res = mergeUniqueSubmissions(submissions, [sub]);
+    setSubmissions(res.merged);
+    if (res.addedCount > 0) {
+      void saveSubmission(sub).then(() => {
+        broadcastClassroomEvent({ type: 'submission-updated' });
+      });
     }
   };
 
-  // Dedicated Teacher Portal Login Gate on /teacher (fail-closed if session expired)
+  const handleImportTeacherSubmission = (sub: AssignmentSubmission) => {
+    if (!ensureActiveTeacherSession()) return { added: false, duplicate: false };
+    const res = mergeUniqueSubmissions(submissions, [sub]);
+    setSubmissions(res.merged);
+    if (res.addedCount > 0) {
+      void saveSubmission(sub).then(() => {
+        broadcastClassroomEvent({ type: 'submission-updated' });
+      });
+      return { added: true, duplicate: false };
+    }
+    return { added: false, duplicate: true };
+  };
+
+  // Dedicated Teacher Portal Login Gate on /teacher (fail-closed)
   const sessionStillValid =
     role === 'teacher' && teacherAuthed && getValidTeacherSession() !== null;
 
@@ -520,9 +566,7 @@ export const App: React.FC = () => {
         currentEnv={classroomEnv}
         onAuthenticated={(updatedEnv) => {
           setTeacherAuthed(true);
-          if (updatedEnv) {
-            handleSaveClassroomEnv(updatedEnv);
-          }
+          if (updatedEnv) handleSaveClassroomEnv(updatedEnv);
         }}
         onAfterFactoryReset={reloadAllStateFromStorage}
         onGoToStudentPortal={() => navigatePortal('student')}
@@ -530,155 +574,238 @@ export const App: React.FC = () => {
     );
   }
 
-  const openLesson = activeLessonId
-    ? combinedLessons.find((l) => l.id === activeLessonId)
-    : undefined;
+  const studentNavItems: NavItem[] = [
+    { id: 'home', label: 'Home', icon: <Home className="h-5 w-5" /> },
+    {
+      id: 'lessons',
+      label: 'My Lessons',
+      shortLabel: 'Lessons',
+      icon: <BookOpen className="h-5 w-5" />,
+    },
+    {
+      id: 'progress',
+      label: 'Progress',
+      icon: <TrendingUp className="h-5 w-5" />,
+    },
+    { id: 'profile', label: 'Profile', icon: <User className="h-5 w-5" /> },
+  ];
 
-  return (
-    <div className="min-h-screen bg-[#f5f5f7] text-[#1d1d1f]">
-      <Header
-        role={role}
-        activeTab={activeTab}
-        onSelectTab={(tab) => {
-          setActiveTab(tab);
-          if (tab !== 'curriculum') setActiveLessonId(null);
-        }}
-        language={activeStudent.preferredLanguage}
-        onChangeLanguage={handleSelectLanguage}
-        bridgeMode={activeStudent.bridgeMode}
-        onToggleBridge={handleToggleBridge}
+  const teacherNavItems: NavItem[] = [
+    {
+      id: 'dashboard',
+      label: 'Dashboard',
+      shortLabel: 'Home',
+      icon: <LayoutDashboard className="h-5 w-5" />,
+    },
+    { id: 'classes', label: 'Classes', icon: <Users className="h-5 w-5" /> },
+    {
+      id: 'library',
+      label: 'Lesson Library',
+      shortLabel: 'Library',
+      icon: <Library className="h-5 w-5" />,
+    },
+    {
+      id: 'reports',
+      label: 'Reports',
+      icon: <BarChart3 className="h-5 w-5" />,
+    },
+    {
+      id: 'settings',
+      label: 'Settings',
+      icon: <Settings className="h-5 w-5" />,
+    },
+  ];
+
+  const openLesson =
+    activeLessonId &&
+    canStudentAccessLesson(activeStudent, activeLessonId, assignments)
+      ? combinedLessons.find((l) => l.id === activeLessonId)
+      : undefined;
+
+  if (role === 'teacher') {
+    return (
+      <AppShell
+        role="teacher"
+        subtitle={classroomEnv.schoolName}
+        navItems={teacherNavItems}
+        activeNavId={teacherNav}
+        onSelectNav={(id) => setTeacherNav(id as TeacherNavId)}
         isOnline={isOnline}
-        activeStudent={activeStudent}
-        classroomEnv={classroomEnv}
-        assignmentCount={assignments.length}
-        onOpenStudentPortal={() => navigatePortal('student')}
-        onTeacherSignOut={() => {
+        language={activeStudent.preferredLanguage}
+        registeredLocalLanguage={classroomEnv.registeredLocalLanguage}
+        onLockTeacherPortal={() => {
           lockTeacherSession();
           setTeacherAuthed(false);
         }}
-      />
-
-      <main className="mx-auto max-w-[1080px] px-[22px] py-8">
-        {role === 'teacher' ? (
-          <TeacherHubView
-            language={activeStudent.preferredLanguage}
+      >
+        {teacherNav === 'dashboard' && (
+          <TeacherDashboardView
             classroomEnv={classroomEnv}
             profiles={profiles}
-            activeStudent={activeStudent}
+            assignments={assignments}
+            submissions={submissions}
+            onQuickAssignLesson={() => setTeacherNav('library')}
+            onQuickViewProgress={() => setTeacherNav('reports')}
+            onQuickManageClass={() => setTeacherNav('classes')}
+          />
+        )}
+
+        {teacherNav === 'classes' && (
+          <TeacherClassesView
+            classroomEnv={classroomEnv}
+            profiles={profiles}
+            customLessons={customLessons}
+            assignments={assignments}
+            onAddStudent={handleAddStudent}
+            onImportSubmission={handleImportTeacherSubmission}
+          />
+        )}
+
+        {teacherNav === 'library' && (
+          <TeacherLessonLibraryView
+            language={activeStudent.preferredLanguage}
+            classroomEnv={classroomEnv}
             allLessons={combinedLessons}
             customLessons={customLessons}
             assignments={assignments}
+            onPublishLesson={handlePublishCustomLesson}
+            onCreateAssignment={handleCreateAssignment}
+            onUpdateAssignment={handleUpdateAssignment}
+            onWithdrawAssignment={handleWithdrawAssignment}
+          />
+        )}
+
+        {teacherNav === 'reports' && (
+          <TeacherReportsView
+            classroomEnv={classroomEnv}
+            profiles={profiles}
+            allLessons={combinedLessons}
+            assignments={assignments}
             submissions={submissions}
+            onVerifySession={ensureActiveTeacherSession}
+          />
+        )}
+
+        {teacherNav === 'settings' && (
+          <TeacherSettingsView
+            language={activeStudent.preferredLanguage}
+            classroomEnv={classroomEnv}
+            allLessons={combinedLessons}
             customMinorityTerms={customMinorityTerms}
             onSaveEnvironment={handleSaveClassroomEnv}
             onOpenStudentPortal={() => navigatePortal('student')}
-            onSelectStudent={handleSelectStudent}
-            onAddStudent={handleAddStudent}
-            onPublishLesson={handlePublishCustomLesson}
-            onCreateAssignment={handleCreateAssignment}
-            onImportSubmission={handleImportTeacherSubmission}
-            onSyncBriefQueue={handleSyncBriefQueue}
             onAddCustomMinorityTerm={handleAddCustomMinorityTerm}
-            onVerifySession={ensureActiveTeacherSession}
+            onLockPortal={() => {
+              lockTeacherSession();
+              setTeacherAuthed(false);
+            }}
           />
-        ) : (
-          <>
-            {activeTab === 'curriculum' && !openLesson && (
-              <CurriculumView
-                language={activeStudent.preferredLanguage}
-                bridgeMode={activeStudent.bridgeMode}
-                activeClassId={activeStudent.classId}
-                onSelectClass={handleSelectClass}
-                student={activeStudent}
-                classroomEnv={classroomEnv}
-                allLessons={combinedLessons}
-                onOpenLesson={(id) => {
-                  setLessonPracticeEnglish(false);
-                  setActiveLessonId(id);
-                }}
-              />
-            )}
-
-            {activeTab === 'curriculum' && openLesson && (
-              <LessonPlayer
-                key={`${openLesson.id}-${lessonPracticeEnglish ? 'en' : 'loc'}`}
-                lesson={openLesson}
-                language={activeStudent.preferredLanguage}
-                bridgeMode={activeStudent.bridgeMode}
-                student={activeStudent}
-                customMinorityTerms={customMinorityTerms}
-                initialPracticeInEnglish={lessonPracticeEnglish}
-                masteryState={activeStudent.masteryMap[openLesson.id]}
-                onBack={() => setActiveLessonId(null)}
-                onRecordQuizAnswer={handleRecordQuizAnswer}
-                onOpenReadingLab={(lessonId) => {
-                  setReadingInitialLessonId(lessonId);
-                  setActiveTab('reading');
-                }}
-              />
-            )}
-
-            {activeTab === 'assignments' && (
-              <StudentAssignmentsView
-                language={activeStudent.preferredLanguage}
-                bridgeMode={activeStudent.bridgeMode}
-                student={activeStudent}
-                allLessons={combinedLessons}
-                assignments={assignments}
-                submissions={submissions}
-                onOpenAssignedLesson={(lessonId, reqEn) =>
-                  openLessonFromAnywhere(lessonId, reqEn)
-                }
-                onImportPack={handleImportPack}
-                onSubmitAssignment={handleSaveStudentSubmission}
-              />
-            )}
-
-            {activeTab === 'reading' && (
-              <ReadingLabView
-                language={activeStudent.preferredLanguage}
-                bridgeMode={activeStudent.bridgeMode}
-                activeClassId={activeStudent.classId}
-                initialLessonId={readingInitialLessonId}
-                student={activeStudent}
-                onSaveOrfAttempt={handleSaveOrfAttempt}
-              />
-            )}
-
-            {activeTab === 'lexicon' && (
-              <LexiconTranslatorView
-                language={activeStudent.preferredLanguage}
-                student={activeStudent}
-                customMinorityTerms={customMinorityTerms}
-              />
-            )}
-
-            {activeTab === 'tutor' && (
-              <TutorView
-                language={activeStudent.preferredLanguage}
-                activeClassId={activeStudent.classId}
-                onOpenLesson={(id) => openLessonFromAnywhere(id, false)}
-              />
-            )}
-          </>
         )}
-      </main>
+      </AppShell>
+    );
+  }
 
-      <footer className="mt-14 border-t border-black/[0.07] py-6 text-center text-xs text-[#86868b]">
-        <div className="mx-auto flex max-w-[1080px] flex-wrap items-center justify-between gap-2 px-[22px]">
-          <span>{tr('footerText', activeStudent.preferredLanguage)}</span>
-          {role === 'student' && (
-            <button
-              type="button"
-              onClick={() => navigatePortal('teacher')}
-              className="font-medium text-[#6e6e73] transition hover:text-[#1d1d1f]"
-            >
-              Teacher Portal (/teacher) →
-            </button>
+  return (
+    <AppShell
+      role="student"
+      subtitle={`${activeStudent.classId.toUpperCase()} · ${classroomEnv.schoolName}`}
+      navItems={studentNavItems}
+      activeNavId={studentNav}
+      onSelectNav={(id) => {
+        setStudentNav(id as StudentNavId);
+        setActiveLessonId(null);
+        if (id === 'lessons') setLessonsInitialTool('assigned');
+      }}
+      isOnline={isOnline}
+      language={activeStudent.preferredLanguage}
+      registeredLocalLanguage={activeStudent.registeredLocalLanguage}
+      onChangeLanguage={handleSelectLanguage}
+    >
+      {openLesson ? (
+        <LessonPlayer
+          key={`${openLesson.id}-${lessonPracticeEnglish ? 'en' : 'loc'}`}
+          lesson={openLesson}
+          language={activeStudent.preferredLanguage}
+          bridgeMode={activeStudent.bridgeMode}
+          student={activeStudent}
+          customMinorityTerms={customMinorityTerms}
+          initialPracticeInEnglish={lessonPracticeEnglish}
+          masteryState={activeStudent.masteryMap[openLesson.id]}
+          savedProgress={activeStudent.lessonProgressMap?.[openLesson.id]}
+          onBack={() => setActiveLessonId(null)}
+          onStepProgress={handleStepProgress}
+          onRecordQuizAnswer={handleRecordQuizAnswer}
+          onOpenReadingLab={(lessonId) => {
+            setActiveLessonId(null);
+            setReadingInitialLessonId(lessonId);
+            setLessonsInitialTool('reading');
+            setStudentNav('lessons');
+          }}
+        />
+      ) : (
+        <>
+          {studentNav === 'home' && (
+            <StudentHomeView
+              student={activeStudent}
+              classroomEnv={classroomEnv}
+              language={activeStudent.preferredLanguage}
+              bridgeMode={activeStudent.bridgeMode}
+              isOnline={isOnline}
+              allLessons={combinedLessons}
+              assignments={assignments}
+              submissions={submissions}
+              onOpenLesson={openAssignedLessonForStudent}
+              onGoToLessons={() => {
+                setLessonsInitialTool('assigned');
+                setStudentNav('lessons');
+              }}
+              onGoToProgress={() => setStudentNav('progress')}
+              onGoToProfile={() => setStudentNav('profile')}
+            />
           )}
-        </div>
-      </footer>
-    </div>
+
+          {studentNav === 'lessons' && (
+            <StudentLessonsView
+              student={activeStudent}
+              language={activeStudent.preferredLanguage}
+              bridgeMode={activeStudent.bridgeMode}
+              allLessons={combinedLessons}
+              assignments={assignments}
+              customMinorityTerms={customMinorityTerms}
+              initialTool={lessonsInitialTool}
+              readingInitialLessonId={readingInitialLessonId}
+              onOpenLesson={(id) => openAssignedLessonForStudent(id, false)}
+              onSaveOrfAttempt={handleSaveOrfAttempt}
+            />
+          )}
+
+          {studentNav === 'progress' && (
+            <StudentProgressView
+              student={activeStudent}
+              language={activeStudent.preferredLanguage}
+              allLessons={combinedLessons}
+              assignments={assignments}
+              submissions={submissions}
+              onSubmitAssignment={handleSaveStudentSubmission}
+            />
+          )}
+
+          {studentNav === 'profile' && (
+            <StudentProfileView
+              student={activeStudent}
+              classroomEnv={classroomEnv}
+              language={activeStudent.preferredLanguage}
+              bridgeMode={activeStudent.bridgeMode}
+              isOnline={isOnline}
+              onChangeLanguage={handleSelectLanguage}
+              onToggleBridge={handleToggleBridge}
+              onImportPack={handleImportPackStudent}
+              onGoToTeacherPortal={() => navigatePortal('teacher')}
+            />
+          )}
+        </>
+      )}
+    </AppShell>
   );
 };
 

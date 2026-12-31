@@ -2,11 +2,12 @@
 
 ## 1. Project Summary
 
-- **Product:** SabiSTEM — Offline-first, multilingual STEM & foundational literacy Progressive Web App (PWA) for underserved Nigerian primary and junior secondary schools (Primary 1–6 & JSS 1–3).
+- **Product:** SabiSTEM — Offline-first, mobile-first multilingual STEM & foundational literacy Progressive Web App (PWA) for Nigerian Basic Education (Primary 1–6 & JSS 1–3).
 - **Maintainer:** Entrehub Services Ltd (Kaduna State, Nigeria).
 - **Repository:** `https://github.com/entrehubservices-cloud/sabistem`
 - **Production Domain (Approval-Gated):** `https://sabistem.ng` (`/` Student Workspace, `/teacher` Teacher Portal).
-- **Active Development Branch:** `pre-pilot-readiness` (branched from `main` baseline commit `330db275f83ffc3d7cde83aa8250c95b0397af70`).
+- **Active Redesign Branch:** `ui-ux-redesign` (branched from `main` commit `039a29dd5a962a57ff3a830d4272380f553e9bf1`).
+- **Design System Spec:** [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md) (WCAG 2.2 AA contrast tokens, 44×44px touch targets, reduced-motion support, bottom nav on mobile, sidebar on desktop).
 
 ---
 
@@ -14,46 +15,35 @@
 
 | Layer | File(s) | Responsibility |
 |---|---|---|
-| **App Shell & Routing** | `src/App.tsx`, `src/components/Header.tsx` | Separates `/` (Student Workspace) and `/teacher` (Teacher Portal); enforces active teacher session checks (`ensureActiveTeacherSession`), 15-minute inactivity auto-lock, and offline/online status. |
-| **Teacher Auth & Lockout** | `src/auth/teacherAuth.ts`, `src/components/teacher/TeacherLoginView.tsx` | Web Crypto `PBKDF2-HMAC-SHA256` (`210,000` iterations, 16-byte random salts, constant-time comparison), weak-passcode rejection, progressive retry lockouts (`30s` / `60s` / `5m` / `15m`), one-time `SABI-XXXX-XXXX-XXXX` Offline Recovery Key, and destructive `RESET CLASSROOM` re-enrolment wipe. |
-| **Child Speech Privacy & ORF** | `src/ai/speechPrivacy.ts`, `src/ai/orfEngine.ts`, `src/components/ReadingLabView.tsx` | Blocks browser `SpeechRecognition` unless `SpeechRecognition.available({ processLocally: true }) === 'available'`; restricts TTS exclusively to `voice.localService === true`; strips extraneous fields via `sanitizeOrfAttemptForStorage`; provides offline **Word Check** and **Typed Reading** assessment modes. |
+| **Mobile-First App Shell** | `src/components/AppShell.tsx`, `src/index.css` | Unified responsive navigation: 4-tab Student / 5-tab Teacher bottom bar on mobile (`<768px`), fixed `240px` sidebar on tablet/desktop (`>=768px`), skip link, WCAG 2.2 AA focus rings, zero GPU blur overhead. |
+| **Student Interface (`/`)** | `src/components/student/StudentHomeView.tsx`, `StudentLessonsView.tsx`, `StudentProgressView.tsx`, `StudentProfileView.tsx`, `src/components/LessonPlayer.tsx` | Assigned-only home & lesson list (`Continue Learning`, subject/topic sequence), focused 4-step `LessonPlayer` (`Learn` → `Activity` → `Quiz` → `Finish` with `Previous`, `Next`, `Resume`, `Complete` & local save), real progress + `SABI-DONE` receipts, and `SABI-PACK` offline import. |
+| **Teacher Interface (`/teacher`)** | `src/components/teacher/TeacherDashboardView.tsx`, `TeacherClassesView.tsx`, `TeacherLessonLibraryView.tsx`, `TeacherReportsView.tsx`, `TeacherSettingsView.tsx` | Authorized-class Dashboard, Class roster & offline `SABI-PACK`/`SABI-DONE` transfer with duplicate prevention, NERDC Lesson Library (`Lower`/`Middle`/`Upper Basic` + Class/Subject/Term/Topic filters + separate Teacher Guides + safe assignment modification/withdrawal), real-record Reports with accessible charts, and Settings. |
+| **Data-Layer Access Control & Guides** | `src/data/accessControl.ts`, `src/data/teacherGuides.ts` | Enforces assigned-only student lesson visibility (`canStudentAccessLesson`, `getAssignedLessonsForStudent`), teacher class-scope authorization (`getAuthorizedStudentsForTeacher`), assignment withdrawal without deleting student submissions, duplicate prevention (`mergeUniqueAssignments`, `mergeUniqueSubmissions`), and structured term/topic metadata + separate Teacher Guides. |
+| **Teacher Auth & Lockout** | `src/auth/teacherAuth.ts`, `src/components/teacher/TeacherLoginView.tsx` | Web Crypto `PBKDF2-HMAC-SHA256` (`210,000` iterations, 16-byte random salts, constant-time comparison), weak-passcode rejection, progressive retry lockouts (`30s` / `60s` / `5m` / `15m`), one-time `SABI-XXXX-XXXX-XXXX` Offline Recovery Key, 15-minute inactivity auto-lock, and destructive `RESET CLASSROOM` re-enrolment wipe. |
+| **Child Speech Privacy & ORF** | `src/ai/speechPrivacy.ts`, `src/ai/orfEngine.ts`, `src/components/ReadingLabView.tsx` | Blocks browser `SpeechRecognition` unless `processLocally === true` is verified; restricts TTS strictly to `voice.localService === true`; enforces data minimisation (`sanitizeOrfAttemptForStorage`); provides offline **Word Check** and **Typed Reading** fallbacks. |
 | **Deterministic STEM Translator** | `src/ai/instantTranslator.ts`, `src/components/LexiconTranslatorView.tsx` | 0-MB Unicode-aware curated parallel NERDC STEM phrase & glossary translator across `en`, `ha`, `yo`, `ig`, `pcm` + 6 Community Minority Packs (`CC-BY-4.0`). Zero external model downloads. |
-| **Adaptive BKT & Socratic Tutor** | `src/ai/bktEngine.ts`, `src/ai/socraticTutor.ts` | Bayesian Knowledge Tracing mastery updates + TF-IDF curriculum retrieval with child-safety PII/harm blocks and non-human AI disclosure. |
-| **Curriculum, Labs & Visuals** | `src/data/**`, `src/components/visuals/LessonVisualAid.tsx`, `src/components/labs/**` | 19 NERDC-aligned P1–JSS3 modules, 37-state geopolitical mapping, 5 core languages, 6 minority language packs, 19 animated SVG visual aids, and 8 interactive STEM labs. |
-| **Offline Sync & Storage** | `src/storage/localDb.ts`, `src/sync/offlinePackCodec.ts`, `src/components/QrCodeCard.tsx` | IndexedDB (`sabistem-offline-db`) -> `localStorage` -> emergency in-memory fallback (`memoryFallbackStore`), quota/health monitoring (`getStorageHealth`), FNV-1a checksummed `SABI-PACK` / `SABI-DONE` QR & JSON exchange (with legacy `teacherPin` stripping), and Non-PII CSV/JSON export. |
-| **PWA & Security Headers** | `vite.config.ts`, `vercel.json`, `index.html` | Workbox `generateSW` precache (`790.88 KiB`, 10 entries, `navigateFallback: '/index.html'`), zero external CDN/font/model calls, and strict `Content-Security-Policy` (`connect-src 'self'`). |
-| **Automated Test Suites** | `src/ai/__tests__/coreEngines.test.ts`, `src/ai/__tests__/prePilotReadiness.test.ts` | 29 automated Vitest unit & regression tests covering licensing boundaries, PBKDF2 auth & lockouts, speech privacy, BKT, ORF, tutor safety, QR roundtrips, and storage quota/corruption recovery. |
+| **Offline Sync & Storage** | `src/storage/localDb.ts`, `src/sync/offlinePackCodec.ts` | IndexedDB -> `localStorage` -> emergency in-memory fallback (`memoryFallbackStore`), quota/health monitoring (`getStorageHealth`), FNV-1a checksummed `SABI-PACK` / `SABI-DONE` exchange (stripping legacy `teacherPin`), and Non-PII CSV/JSON export. |
+| **Automated Test Suites** | `src/ai/__tests__/coreEngines.test.ts`, `prePilotReadiness.test.ts`, `uiRedesignAccess.test.ts` | 35 automated Vitest unit & regression tests covering curriculum integrity, licensing boundaries, PBKDF2 auth & lockouts, speech privacy, assigned-only student access, teacher class scoping, withdrawal preservation, deduplication, and offline storage resilience. |
 
 ---
 
-## 3. Non-Negotiable Architectural Invariants
+## 3. Non-Negotiable Invariants
 
-1. **No Non-Commercial (`CC-BY-NC`) Models or Unaudited Training Corpora:** Never re-introduce `Xenova/nllb-200-distilled-600M` (`CC-BY-NC-4.0`) or auto-download external model weights. Any future optional ML model must pass weights, tokenizer, training-data provenance, commercial-use, and 2 GB RAM Android memory verification in `THIRD_PARTY_LICENSES.md`.
-2. **Zero Child Speech Cloud Transmission & Zero Audio Retention:** Never call `SpeechRecognition` / `webkitSpeechRecognition` unless `processLocally === true` is verified via `inspectLocalSpeechRecognition`. Never call `speechSynthesis.speak` without an explicit `voice.localService === true` voice. Never store audio recordings or raw child transcripts in IndexedDB or `localStorage`.
-3. **No Hardcoded Teacher PINs or Unauthenticated Overwrites:** Never place universal PINs (like `1234`) in code, `ClassroomEnvironmentConfig`, or `SABI-PACK` exports. Unauthenticated users on an enrolled device must never overwrite teacher setup without completing a destructive `RESET CLASSROOM` data wipe.
-4. **Zero User-Facing Funder Branding Inside App UI & Zero Real Learner PII:** Keep the live SabiSTEM UI clean and generic (no funder logos/names inside product screens) and store only pseudonymous learner codes (`Learner-KN-01`, etc.).
-5. **Production Deployment Gate:** Do **not** merge `pre-pilot-readiness` into `main` or deploy to `https://sabistem.ng` without explicit project-owner approval.
+1. **Assigned-Only Student Access at the Data Layer:** Students must never access unassigned lessons or other classes' records; always gate via `canStudentAccessLesson` and `getAssignedLessonsForStudent`.
+2. **Teacher Class-Scope & Safe Assignment Withdrawal:** Teachers only manage authorized classes (`classroomEnv.assignedClasses`), and withdrawing an assignment (`status: 'withdrawn'`) must never delete completed `AssignmentSubmission` records.
+3. **Zero Non-Commercial Models & Zero Child Speech Cloud Egress:** Never re-introduce `NLLB-200` (`CC-BY-NC-4.0`), cloud `SpeechRecognition`, cloud TTS, or external CDN/font requests (`connect-src 'self'` CSP in `vercel.json`).
+4. **No Hardcoded Teacher PINs:** Maintain PBKDF2-SHA256 enrolment, progressive lockouts, session auto-lock, and `teacherPin` stripping on `SABI-PACK`.
+5. **Staging / Approval Gate:** Do **not** merge `ui-ux-redesign` into `main` or deploy to `https://sabistem.ng` without explicit project-owner approval after reviewing staging.
 
 ---
 
-## 4. Handover Instructions for the Next Coding Agent
+## 4. Handover Commands
 
-To continue work cleanly in a new session or coding agent:
-
-1. **Checkout & Verify Current State:**
-   ```bash
-   git checkout pre-pilot-readiness
-   git status
-   npm run typecheck
-   npm test
-   npm run build
-   ```
-   *(On Windows PowerShell with restricted script execution policy, use `npm.cmd` and `;` statement separators instead of `&&`.)*
-2. **Read Key Audit & Governance Documents First:**
-   - [SABISTEM_PRE_PILOT_REPORT.md](./SABISTEM_PRE_PILOT_REPORT.md) — full findings table, commit SHAs, automated vs pending physical-device test matrix, and `CONDITIONAL GO` pilot gate checklist.
-   - [THIRD_PARTY_LICENSES.md](./THIRD_PARTY_LICENSES.md) — software, dataset, and AI model licensing inventory.
-   - [docs/PILOT_AND_LINGUISTIC_QA_KIT.md](./docs/PILOT_AND_LINGUISTIC_QA_KIT.md) — native-speaker teacher linguistic verification and 5-day school pilot protocol.
-3. **Next Pending Field-Readiness Tasks Before Merging to `main`:**
-   - Execute the **8-step Physical ~2 GB RAM Android Phone Offline Test** documented in Section 6.2 of `SABISTEM_PRE_PILOT_REPORT.md` and record real device model, Android/Chrome version, startup latency, and storage measurements.
-   - Complete certified mother-tongue educator sign-off across Hausa, Yorùbá, Igbo, Nigerian Pidgin, and active minority packs (`docs/PILOT_AND_LINGUISTIC_QA_KIT.md`).
-   - Once approved by the project owner, merge `pre-pilot-readiness` → `main` and deploy to Vercel production (`sabistem.ng`).
+```bash
+git checkout ui-ux-redesign
+npm run typecheck
+npm test
+npm run build
+npm run preview -- --host 127.0.0.1 --port 4173 --strictPort
+```
+*(On Windows PowerShell with restricted execution policy, use `npm.cmd` and `;` instead of `&&`.)*

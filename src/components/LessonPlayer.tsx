@@ -1,47 +1,47 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
+  ArrowRight,
   BookOpen,
-  FlaskConical,
-  Mic,
-  CheckSquare,
-  Volume2,
-  Lightbulb,
   CheckCircle2,
-  XCircle,
+  FlaskConical,
+  HelpCircle,
   Languages,
+  Mic,
+  Volume2,
+  XCircle,
 } from 'lucide-react';
+import { LANGUAGES, UI_STRINGS, pickText } from '../data/languages';
+import { getMinorityTerm, MINORITY_PACK_BY_ID } from '../data/minorityLanguagePacks';
+import { STEM_LEXICON } from '../data/stemLexicon';
+import { speakTextVerifiedLocal } from '../ai/orfEngine';
+import { StemLabRenderer } from './labs/StemLabRenderer';
+import { LessonVisualAid } from './visuals/LessonVisualAid';
 import {
   CustomMinorityTerm,
   LanguageCode,
   Lesson,
+  LessonProgressRecord,
   StudentProfile,
   TopicMasteryState,
 } from '../types/curriculum';
-import { LEXICON_BY_ID } from '../data/stemLexicon';
-import { SUBJECT_LABELS } from '../data/nerdcCurriculum';
-import { LANGUAGES, UI_STRINGS, pickText } from '../data/languages';
-import { getMinorityTerm } from '../data/minorityLanguagePacks';
-import { tr } from '../data/uiTranslations';
-import { StemLabRenderer } from './labs/StemLabRenderer';
-import { LessonVisualAid } from './visuals/LessonVisualAid';
-import { speakTextOffline } from '../ai/orfEngine';
-import { DEFAULT_BKT_PARAMS } from '../ai/bktEngine';
 
 interface LessonPlayerProps {
   lesson: Lesson;
   language: LanguageCode;
   bridgeMode: boolean;
-  student: StudentProfile;
+  student?: StudentProfile;
   customMinorityTerms?: CustomMinorityTerm[];
   initialPracticeInEnglish?: boolean;
   masteryState?: TopicMasteryState;
+  savedProgress?: LessonProgressRecord;
   onBack: () => void;
+  onStepProgress?: (lessonId: string, stepIndex: number, completed: boolean) => void;
   onRecordQuizAnswer: (lessonId: string, isCorrect: boolean) => number;
   onOpenReadingLab: (lessonId: string) => void;
 }
 
-type LessonTab = 'concept' | 'lab' | 'reading' | 'quiz';
+const STEP_LABELS = ['Learn', 'Activity', 'Quiz', 'Finish'] as const;
 
 export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   lesson,
@@ -51,475 +51,449 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   customMinorityTerms = [],
   initialPracticeInEnglish = false,
   masteryState,
+  savedProgress,
   onBack,
+  onStepProgress,
   onRecordQuizAnswer,
   onOpenReadingLab,
 }) => {
-  const [tab, setTab] = useState<LessonTab>('concept');
-  const [qIndex, setQIndex] = useState(0);
-  const [selectedOption, setSelectedOption] = useState<number | null>(null);
-  const [showHint, setShowHint] = useState(false);
+  const initialStep =
+    savedProgress && !savedProgress.completed && savedProgress.currentStep > 0 && savedProgress.currentStep < 3
+      ? savedProgress.currentStep
+      : 0;
+
+  const [step, setStep] = useState<number>(initialStep);
   const [practiceInEnglish, setPracticeInEnglish] = useState(
     initialPracticeInEnglish
   );
-  const [submittedResult, setSubmittedResult] = useState<{
-    isCorrect: boolean;
-    prevProb: number;
-    nextProb: number;
-  } | null>(null);
+  const [qIndex, setQIndex] = useState(0);
+  const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
+  const [showHint, setShowHint] = useState(false);
+  const [sessionCorrect, setSessionCorrect] = useState(0);
+  const [sessionAnswered, setSessionAnswered] = useState(0);
+  const [latestProb, setLatestProb] = useState<number>(
+    masteryState?.probability ?? 0.25
+  );
+  const [saveConfirmMsg, setSaveConfirmMsg] = useState('');
+  const [ttsNotice, setTtsNotice] = useState('');
 
-  const currentQuestion = lesson.quiz[qIndex];
-  const currentProb = masteryState?.probability ?? DEFAULT_BKT_PARAMS.pInit;
-  const subj = SUBJECT_LABELS[lesson.subject];
+  useEffect(() => {
+    onStepProgress?.(lesson.id, step, step === 3);
+  }, [lesson.id, step]);
 
-  // When a Hausa/Yoruba/Igbo learner activates "Practice in English", primary quiz/reading
-  // text switches to English while keeping mother-tongue bridge & hints visible!
-  const effectivePracticeLang: LanguageCode =
-    practiceInEnglish && language !== 'en' ? 'en' : language;
+  const effectiveLang: LanguageCode = practiceInEnglish ? 'en' : language;
+  const activeQuestion = lesson.quiz[qIndex];
+  const lessonTerms = STEM_LEXICON.filter((t) =>
+    lesson.keyTermIds.includes(t.id)
+  );
+  const activeMinorityPack =
+    student?.minorityPackId && student.minorityPackId !== 'none'
+      ? MINORITY_PACK_BY_ID[student.minorityPackId]
+      : undefined;
 
-  const handleCheckAnswer = () => {
-    if (selectedOption === null || !currentQuestion) return;
-    const isCorrect = selectedOption === currentQuestion.correctIndex;
-    const prevProb = currentProb;
-    const nextProb = onRecordQuizAnswer(lesson.id, isCorrect);
-    setSubmittedResult({ isCorrect, prevProb, nextProb });
+  const handleSpeak = (text: string, langCode: LanguageCode) => {
+    const res = speakTextVerifiedLocal(text, langCode);
+    if (!res.ok) {
+      setTtsNotice(
+        `No local offline ${LANGUAGES[langCode].name} voice is installed on this device.`
+      );
+    } else {
+      setTtsNotice('');
+    }
+  };
+
+  const handleChooseOption = (idx: number) => {
+    if (selectedIdx !== null) return;
+    setSelectedIdx(idx);
+    const isCorrect = idx === activeQuestion.correctIndex;
+    setSessionAnswered((n) => n + 1);
+    if (isCorrect) setSessionCorrect((n) => n + 1);
+    const updatedProb = onRecordQuizAnswer(lesson.id, isCorrect);
+    setLatestProb(updatedProb);
+    setSaveConfirmMsg('Progress saved offline on this device.');
   };
 
   const handleNextQuestion = () => {
-    setSelectedOption(null);
-    setShowHint(false);
-    setSubmittedResult(null);
-    setQIndex((prev) => (prev + 1) % lesson.quiz.length);
+    if (qIndex + 1 < lesson.quiz.length) {
+      setQIndex((prev) => prev + 1);
+      setSelectedIdx(null);
+      setShowHint(false);
+    } else {
+      setStep(3);
+      onStepProgress?.(lesson.id, 3, true);
+      setSaveConfirmMsg('Lesson completed and saved offline.');
+    }
   };
+
+  const handleCompleteLesson = () => {
+    setStep(3);
+    onStepProgress?.(lesson.id, 3, true);
+    setSaveConfirmMsg('Lesson completed and saved offline.');
+  };
+
+  const stepPct = Math.round(((step + 1) / STEP_LABELS.length) * 100);
 
   return (
     <div className="space-y-5">
-      {/* Top Bar */}
-      <div className="apple-panel flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
-        <div className="space-y-1.5">
+      {/* Top Lesson Header + Progress */}
+      <section className="sabi-surface p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0071e3] hover:underline"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3.5 text-xs font-semibold text-[#0F172A] hover:bg-[#F8FAFC]"
           >
-            <ArrowLeft className="h-3.5 w-3.5" /> {tr('backToClasses', language)}
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <span>Back to My Lessons</span>
           </button>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-[#86868b]">
-            <span className="font-semibold text-[#424245]">
-              {pickText(subj, language)}
-            </span>
-            <span className="text-[#d2d2d7]">·</span>
-            <span className="font-mono text-[11px]">{lesson.nerdcCode}</span>
+
+          {language !== 'en' && (
+            <button
+              type="button"
+              onClick={() => setPracticeInEnglish((v) => !v)}
+              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3.5 text-xs font-semibold ${
+                practiceInEnglish
+                  ? 'border-[#1D4ED8] bg-[#1D4ED8] text-white'
+                  : 'border-[#CBD5E1] bg-white text-[#334155]'
+              }`}
+            >
+              <Languages className="h-4 w-4" aria-hidden="true" />
+              <span>
+                {practiceInEnglish
+                  ? 'Practicing in English'
+                  : 'Practice in English'}
+              </span>
+            </button>
+          )}
+        </div>
+
+        <div>
+          <div className="text-xs font-semibold text-[#0F766E]">
+            {lesson.classId.toUpperCase()} · {lesson.nerdcCode} · Step {step + 1} of{' '}
+            {STEP_LABELS.length}: {STEP_LABELS[step]}
           </div>
-          <h2 className="text-[22px] font-bold tracking-[-0.02em] text-[#1d1d1f]">
-            {pickText(lesson.title, language)}
-          </h2>
-          {bridgeMode && language !== 'en' && (
-            <p className="text-xs font-medium text-[#0066cc]">
-              {tr('englishExamBridgePrefix', language)}: {lesson.title.en}
+          <h1 className="mt-1 text-xl font-bold text-[#0F172A]">
+            {pickText(lesson.title, effectiveLang)}
+          </h1>
+          {bridgeMode && effectiveLang !== 'en' && (
+            <p className="mt-0.5 text-xs text-[#475569]">
+              English: {lesson.title.en}
             </p>
           )}
         </div>
 
-        <div className="rounded-[16px] bg-[#f5f5f7] px-4 py-3 text-right">
-          <div className="text-[11px] font-medium text-[#86868b]">
-            {tr('liveBktLabel', language)}
-          </div>
-          <div className="tabular text-2xl font-bold tracking-[-0.02em] text-[#1d1d1f]">
-            {Math.round(currentProb * 100)}%
-          </div>
+        {/* Step Progress Bar */}
+        <div
+          role="progressbar"
+          aria-label="Lesson step progress"
+          aria-valuenow={stepPct}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          className="h-2 w-full overflow-hidden rounded-full bg-[#E2E8F0]"
+        >
+          <div
+            className="h-full rounded-full bg-[#0F766E]"
+            style={{ width: `${stepPct}%` }}
+          />
         </div>
-      </div>
 
-      {/* Lesson Sub-Tabs */}
-      <div className="flex flex-wrap items-center gap-1 rounded-full bg-[#e8e8ed] p-1">
-        {(
-          [
-            { id: 'concept', label: tr('tabConcept', language), icon: <BookOpen className="h-4 w-4" /> },
-            { id: 'lab', label: tr('tabLab', language), icon: <FlaskConical className="h-4 w-4" /> },
-            { id: 'reading', label: tr('tabReading', language), icon: <Mic className="h-4 w-4" /> },
-            { id: 'quiz', label: tr('tabQuiz', language), icon: <CheckSquare className="h-4 w-4" /> },
-          ] as const
-        ).map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setTab(t.id)}
-            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition ${
-              tab === t.id
-                ? 'bg-white text-[#1d1d1f] shadow-xs'
-                : 'text-[#6e6e73] hover:text-[#1d1d1f]'
-            }`}
+        {saveConfirmMsg && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex items-center gap-2 rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-2 text-xs font-semibold text-[#15803D]"
           >
-            {t.icon}
-            <span>{t.label}</span>
-          </button>
-        ))}
-      </div>
+            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{saveConfirmMsg}</span>
+          </div>
+        )}
 
-      {/* TAB 1: VISUAL AID + CONCEPT & BRIDGE */}
-      {tab === 'concept' && (
-        <div className="space-y-5">
-          {/* Animated STEM Visual Aid for EVERY lesson */}
+        {ttsNotice && (
+          <div className="rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-xs text-[#B45309]">
+            {ttsNotice}
+          </div>
+        )}
+      </section>
+
+      {/* STEP 0: Learn & Visual Illustration (One activity at a time) */}
+      {step === 0 && (
+        <div className="space-y-4">
           <LessonVisualAid
             visualAid={lesson.visualAid}
-            language={language}
+            language={effectiveLang}
             bridgeMode={bridgeMode}
-            onOpenLab={() => setTab('lab')}
           />
 
-          {lesson.sections.map((section) => (
-            <div
-              key={section.id}
-              className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-2xs"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <h3 className="text-lg font-bold text-stone-900">
-                    {pickText(section.heading, language)}
-                  </h3>
-                  {bridgeMode && language !== 'en' && (
-                    <p className="text-xs font-medium text-amber-800">
-                      EN: {section.heading.en}
-                    </p>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    speakTextOffline(pickText(section.explanation, language), language)
-                  }
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-100"
-                >
-                  <Volume2 className="h-4 w-4 text-emerald-700" />
-                  {UI_STRINGS.listenAudio[language]}
-                </button>
+          <section className="sabi-surface p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-bold text-[#0F172A]">
+                <BookOpen className="h-4 w-4 text-[#0F766E]" aria-hidden="true" />
+                <span>Lesson Explanation</span>
               </div>
+              <button
+                type="button"
+                onClick={() =>
+                  handleSpeak(
+                    `${pickText(lesson.title, effectiveLang)}. ${pickText(lesson.objective, effectiveLang)}`,
+                    effectiveLang
+                  )
+                }
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#0F172A] hover:bg-[#F8FAFC]"
+              >
+                <Volume2 className="h-4 w-4 text-[#0F766E]" aria-hidden="true" />
+                <span>{UI_STRINGS.listenAudio[effectiveLang]}</span>
+              </button>
+            </div>
 
-              <div className={bridgeMode && language !== 'en' ? 'grid gap-4 md:grid-cols-2' : ''}>
-                <div className="rounded-xl bg-stone-50 p-4 text-sm leading-relaxed text-stone-800">
-                  {pickText(section.explanation, language)}
-                </div>
-                {bridgeMode && language !== 'en' && (
-                  <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4 text-sm leading-relaxed text-stone-800">
-                    <div className="mb-1 text-[11px] font-bold uppercase tracking-wide text-amber-800">
-                      {tr('englishExamBridgePrefix', language)}
-                    </div>
-                    {section.explanation.en}
+            <p className="text-[15px] leading-relaxed text-[#0F172A]">
+              {pickText(lesson.objective, effectiveLang)}
+            </p>
+
+            {lesson.sections.map((sec) => (
+              <div
+                key={sec.id}
+                className="space-y-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4"
+              >
+                <h2 className="text-base font-bold text-[#0F172A]">
+                  {pickText(sec.heading, effectiveLang)}
+                </h2>
+                <p className="text-[15px] leading-relaxed text-[#0F172A]">
+                  {pickText(sec.explanation, effectiveLang)}
+                </p>
+                {bridgeMode && effectiveLang !== 'en' && (
+                  <p className="text-xs text-[#475569]">
+                    <strong>English:</strong> {sec.explanation.en}
+                  </p>
+                )}
+                <p className="rounded-lg bg-white p-3 text-xs text-[#334155] ring-1 ring-[#E2E8F0]">
+                  <strong>Nigerian Context:</strong>{' '}
+                  {pickText(sec.nigerianContext, effectiveLang)}
+                </p>
+                {sec.formulaOrRule && (
+                  <div className="rounded-lg bg-[#0F172A] px-3 py-2 font-mono text-xs text-white">
+                    {sec.formulaOrRule}
                   </div>
                 )}
               </div>
+            ))}
 
-              {section.formulaOrRule && (
-                <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 font-mono text-sm font-bold text-blue-900">
-                  {section.formulaOrRule}
+            {lessonTerms.length > 0 && (
+              <div className="space-y-2 pt-2">
+                <h3 className="text-xs font-bold uppercase tracking-wide text-[#475569]">
+                  Key STEM Words
+                </h3>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {lessonTerms.map((term) => {
+                    const minority = getMinorityTerm(
+                      student?.minorityPackId,
+                      term.id,
+                      customMinorityTerms
+                    );
+                    return (
+                      <div
+                        key={term.id}
+                        className="rounded-lg border border-[#E2E8F0] bg-white p-3 text-xs"
+                      >
+                        <div className="font-bold text-[#0F172A]">
+                          {pickText(term.terms, effectiveLang)}
+                        </div>
+                        <div className="text-[#475569]">
+                          English: {term.terms.en}
+                          {minority && activeMinorityPack
+                            ? ` · ${activeMinorityPack.name}: ${minority.term}`
+                            : ''}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-              )}
-
-              <div className="rounded-[14px] bg-[#f5f5f7] p-4 text-sm text-[#424245]">
-                <span className="font-semibold text-[#1d1d1f]">{tr('nigerianContextLabel', language)} </span>
-                {pickText(section.nigerianContext, language)}
               </div>
-            </div>
-          ))}
-
-          {/* Key STEM Vocabulary Bridge Chips (Scoped to State Registered Language + English + Optional Minority Pack) */}
-          <div className="rounded-2xl border border-stone-200 bg-white p-5">
-            <h4 className="mb-3 text-sm font-bold text-stone-900">
-              {tr('keyVocabTitle', language)}
-            </h4>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {lesson.keyTermIds.map((termId) => {
-                const entry = LEXICON_BY_ID[termId];
-                if (!entry) return null;
-                const localCode = student.registeredLocalLanguage;
-                const localLabel = LANGUAGES[localCode].name;
-                const localTerm = pickText(entry.terms, localCode);
-                const activeTerm = pickText(entry.terms, language);
-                const minority = getMinorityTerm(
-                  student.minorityPackId,
-                  entry.id,
-                  customMinorityTerms
-                );
-                return (
-                  <button
-                    key={entry.id}
-                    type="button"
-                    onClick={() => speakTextOffline(activeTerm, language)}
-                    className="flex flex-col items-start rounded-xl border border-stone-200 bg-stone-50 p-3 text-left transition hover:border-emerald-300 hover:bg-emerald-50/50"
-                  >
-                    <div className="flex w-full items-center justify-between">
-                      <span className="text-sm font-bold text-stone-900">
-                        {activeTerm}
-                      </span>
-                      <Volume2 className="h-3.5 w-3.5 text-emerald-700" />
-                    </div>
-                    <span className="mt-0.5 text-xs font-medium text-amber-800">
-                      {language === 'en'
-                        ? `${localLabel}: ${localTerm}`
-                        : `EN: ${entry.terms.en}`}
-                    </span>
-                    {minority && (
-                      <span className="mt-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-950">
-                        {minority.packName}: {minority.term}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* TAB 2: HANDS-ON STEM LAB */}
-      {tab === 'lab' && (
-        <StemLabRenderer
-          labType={lesson.labType}
-          language={language}
-          bridgeMode={bridgeMode}
-        />
-      )}
-
-      {/* TAB 3: READ-ALOUD LITERACY BRIDGE */}
-      {tab === 'reading' && (
-        <div className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5">
-          {language !== 'en' && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-900">
-                <Languages className="h-4 w-4" />
-                {tr('practiceInEnglishLabel', language)}
-              </span>
-              <button
-                type="button"
-                onClick={() => setPracticeInEnglish((v) => !v)}
-                className={`rounded-lg px-3 py-1 text-xs font-bold transition ${
-                  practiceInEnglish
-                    ? 'bg-emerald-700 text-white'
-                    : 'border border-amber-300 bg-white text-amber-900'
-                }`}
-              >
-                {practiceInEnglish ? tr('onLabel', language) : tr('offLabel', language)}
-              </button>
-            </div>
-          )}
-
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="text-lg font-bold text-stone-900">
-                {lesson.readingPassage.title[effectivePracticeLang]}
-              </h3>
-              <p className="text-xs text-stone-500">
-                {tr('targetBenchmarkLabel', language)}: {lesson.readingPassage.targetWcpm} WCPM
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() =>
-                speakTextOffline(
-                  pickText(lesson.readingPassage.text, effectivePracticeLang),
-                  effectivePracticeLang
-                )
-              }
-              className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-100"
-            >
-              <Volume2 className="h-4 w-4 text-emerald-700" /> {tr('modelPronunciation', language)}
-            </button>
-          </div>
-
-          <div className="rounded-[14px] bg-[#f5f5f7] p-5 text-base leading-[1.85] font-medium text-[#1d1d1f]">
-            {pickText(lesson.readingPassage.text, effectivePracticeLang)}
-          </div>
-
-          {bridgeMode && language !== 'en' && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4 text-sm text-stone-800">
-              <div className="mb-1 text-xs font-bold uppercase text-amber-800">
-                {practiceInEnglish
-                  ? tr('bridgeToggle', language)
-                  : tr('englishExamBridgePrefix', language)}
-              </div>
-              {practiceInEnglish
-                ? pickText(lesson.readingPassage.text, language)
-                : lesson.readingPassage.text.en}
-            </div>
-          )}
-
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-            <div className="flex flex-wrap gap-1.5">
-              {lesson.readingPassage.keyFocusWords.map((w) => (
-                <span
-                  key={w}
-                  className="rounded-full border border-stone-200 bg-stone-100 px-2.5 py-0.5 text-xs font-medium text-stone-700"
-                >
-                  {w}
-                </span>
-              ))}
-            </div>
-            <button
-              type="button"
-              onClick={() => onOpenReadingLab(lesson.id)}
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800"
-            >
-              <Mic className="h-4 w-4" /> {tr('assessInReadingLab', language)}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* TAB 4: ADAPTIVE BKT QUIZ */}
-      {tab === 'quiz' && currentQuestion && (
-        <div className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5">
-          {language !== 'en' && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-900">
-                <Languages className="h-4 w-4" />
-                {tr('practiceInEnglishLabel', language)}
-              </span>
-              <button
-                type="button"
-                onClick={() => setPracticeInEnglish((v) => !v)}
-                className={`rounded-lg px-3 py-1 text-xs font-bold transition ${
-                  practiceInEnglish
-                    ? 'bg-emerald-700 text-white'
-                    : 'border border-amber-300 bg-white text-amber-900'
-                }`}
-              >
-                {practiceInEnglish ? tr('onLabel', language) : tr('offLabel', language)}
-              </button>
-            </div>
-          )}
-
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wide text-emerald-700">
-              {tr('questionWord', language)} {qIndex + 1} {tr('ofWord', language)} {lesson.quiz.length}
-            </span>
-            <button
-              type="button"
-              onClick={() => setShowHint((h) => !h)}
-              className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-100"
-            >
-              <Lightbulb className="h-3.5 w-3.5" />
-              {UI_STRINGS.showHint[language]}
-            </button>
-          </div>
-
-          <div>
-            <h3 className="text-lg font-bold text-stone-900">
-              {pickText(currentQuestion.prompt, effectivePracticeLang)}
-            </h3>
-            {bridgeMode && language !== 'en' && (
-              <p className="mt-1 text-xs text-stone-500">
-                {practiceInEnglish
-                  ? `${language.toUpperCase()}: ${pickText(currentQuestion.prompt, language)}`
-                  : `EN: ${currentQuestion.prompt.en}`}
-              </p>
             )}
+          </section>
+        </div>
+      )}
+
+      {/* STEP 1: Interactive STEM Lab */}
+      {step === 1 && (
+        <section className="sabi-surface p-5 space-y-4">
+          <div className="flex items-center gap-2 text-base font-bold text-[#0F172A]">
+            <FlaskConical className="h-5 w-5 text-[#0F766E]" aria-hidden="true" />
+            <span>Interactive STEM Activity</span>
+          </div>
+          <StemLabRenderer
+            labType={lesson.labType}
+            language={effectiveLang}
+            bridgeMode={bridgeMode}
+          />
+        </section>
+      )}
+
+      {/* STEP 2: Focused Quiz Check */}
+      {step === 2 && activeQuestion && (
+        <section className="sabi-surface p-5 space-y-4">
+          <div className="flex items-center justify-between text-xs font-semibold text-[#475569]">
+            <span>
+              Question {qIndex + 1} of {lesson.quiz.length}
+            </span>
+            <span className="tabular text-[#0F766E]">
+              Saved Mastery: {Math.round(latestProb * 100)}%
+            </span>
           </div>
 
-          {showHint && (
-            <div className="rounded-[14px] bg-[#f5f5f7] p-3.5 text-xs text-[#424245]">
-              <strong className="text-[#1d1d1f]">{tr('socraticHintPrefix', language)}</strong> {pickText(currentQuestion.hint, language)}
-              {practiceInEnglish && language !== 'en' && (
-                <div className="mt-1 text-[#6e6e73]">EN: {currentQuestion.hint.en}</div>
-              )}
-            </div>
+          <h2 className="text-base font-bold text-[#0F172A]">
+            {pickText(activeQuestion.prompt, effectiveLang)}
+          </h2>
+          {bridgeMode && effectiveLang !== 'en' && (
+            <p className="text-xs text-[#475569]">
+              English: {activeQuestion.prompt.en}
+            </p>
           )}
 
           <div className="space-y-2.5">
-            {currentQuestion.options.map((opt, idx) => {
-              const isSelected = selectedOption === idx;
-              const isCorrectOption = idx === currentQuestion.correctIndex;
-              let style =
-                'border-stone-200 bg-stone-50 text-stone-800 hover:border-emerald-300';
-              if (submittedResult) {
-                if (isCorrectOption) {
-                  style = 'border-emerald-500 bg-emerald-50 text-emerald-950';
+            {activeQuestion.options.map((opt, idx) => {
+              const isSelected = selectedIdx === idx;
+              const isRight = idx === activeQuestion.correctIndex;
+              let btnClass =
+                'border-[#CBD5E1] bg-white text-[#0F172A] hover:border-[#0F766E]';
+              if (selectedIdx !== null) {
+                if (isRight) {
+                  btnClass =
+                    'border-[#15803D] bg-[#F0FDF4] text-[#15803D] font-bold';
                 } else if (isSelected) {
-                  style = 'border-rose-400 bg-rose-50 text-rose-950';
+                  btnClass =
+                    'border-[#B91C1C] bg-[#FEF2F2] text-[#B91C1C] font-bold';
                 }
-              } else if (isSelected) {
-                style = 'border-emerald-700 bg-emerald-50 text-emerald-950 ring-1 ring-emerald-700';
               }
 
               return (
                 <button
                   key={idx}
                   type="button"
-                  disabled={submittedResult !== null}
-                  onClick={() => setSelectedOption(idx)}
-                  className={`flex w-full items-center justify-between rounded-xl border p-3.5 text-left text-sm font-medium transition ${style}`}
+                  disabled={selectedIdx !== null}
+                  onClick={() => handleChooseOption(idx)}
+                  className={`flex min-h-[48px] w-full items-center justify-between gap-2 rounded-xl border px-4 py-3 text-left text-sm font-medium transition-colors ${btnClass}`}
                 >
-                  <div>
-                    <div>{pickText(opt, effectivePracticeLang)}</div>
-                    {bridgeMode && language !== 'en' && opt.en !== pickText(opt, language) && (
-                      <div className="text-xs opacity-75">
-                        {practiceInEnglish
-                          ? `${language.toUpperCase()}: ${pickText(opt, language)}`
-                          : `EN: ${opt.en}`}
-                      </div>
-                    )}
-                  </div>
-                  {submittedResult && isCorrectOption && (
-                    <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                  <span>{pickText(opt, effectiveLang)}</span>
+                  {selectedIdx !== null && isRight && (
+                    <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                   )}
-                  {submittedResult && isSelected && !isCorrectOption && (
-                    <XCircle className="h-5 w-5 text-rose-600" />
+                  {selectedIdx !== null && isSelected && !isRight && (
+                    <XCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                   )}
                 </button>
               );
             })}
           </div>
 
-          {submittedResult && (
-            <div
-              className={`rounded-xl border p-4 text-sm ${
-                submittedResult.isCorrect
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-950'
-                  : 'border-amber-200 bg-amber-50 text-amber-950'
-              }`}
+          {selectedIdx === null ? (
+            <button
+              type="button"
+              onClick={() => setShowHint((v) => !v)}
+              className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-semibold text-[#1D4ED8] hover:underline"
             >
-              <div className="mb-1 flex flex-wrap items-center justify-between gap-2 font-bold">
-                <span>
-                  {submittedResult.isCorrect
-                    ? tr('correctMasteryMsg', language)
-                    : tr('incorrectMasteryMsg', language)}
-                </span>
-                <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-stone-800">
-                  BKT P(L): {Math.round(submittedResult.prevProb * 100)}% →{' '}
-                  {Math.round(submittedResult.nextProb * 100)}%
-                </span>
-              </div>
-              <p className="text-xs leading-relaxed">
-                {pickText(currentQuestion.explanation, language)}
+              <HelpCircle className="h-4 w-4" aria-hidden="true" />
+              <span>{showHint ? 'Hide Hint' : 'Need a Hint?'}</span>
+            </button>
+          ) : (
+            <div className="space-y-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-sm">
+              <p className="font-semibold text-[#0F172A]">
+                {selectedIdx === activeQuestion.correctIndex
+                  ? 'Well done! That is correct.'
+                  : 'Good try! Review the explanation below.'}
               </p>
-              {practiceInEnglish && language !== 'en' && (
-                <p className="mt-1 text-xs opacity-80">
-                  EN: {currentQuestion.explanation.en}
-                </p>
-              )}
-            </div>
-          )}
-
-          <div className="flex justify-end gap-2 pt-2">
-            {submittedResult === null ? (
-              <button
-                type="button"
-                disabled={selectedOption === null}
-                onClick={handleCheckAnswer}
-                className="rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-800 disabled:opacity-40"
-              >
-                {UI_STRINGS.checkAnswer[language]}
-              </button>
-            ) : (
+              <p className="text-xs text-[#334155]">
+                {pickText(activeQuestion.explanation, effectiveLang)}
+              </p>
               <button
                 type="button"
                 onClick={handleNextQuestion}
-                className="rounded-xl bg-stone-900 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-stone-800"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#0F766E] px-4 text-xs font-bold text-white hover:bg-[#115E59]"
               >
-                {tr('nextQuestionBtn', language)}
+                <span>
+                  {qIndex + 1 < lesson.quiz.length
+                    ? 'Next Question'
+                    : 'Finish Quiz'}
+                </span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
-            )}
+            </div>
+          )}
+
+          {showHint && selectedIdx === null && (
+            <div className="rounded-lg border border-[#FDE68A] bg-[#FFFBEB] p-3 text-xs text-[#B45309]">
+              <strong>Hint:</strong> {pickText(activeQuestion.hint, effectiveLang)}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* STEP 3: Lesson Complete Summary */}
+      {step === 3 && (
+        <section className="sabi-surface p-6 text-center space-y-4">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#DCFCE7] text-[#15803D]">
+            <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
           </div>
+          <h2 className="text-xl font-bold text-[#0F172A]">
+            Lesson Saved Offline!
+          </h2>
+          <p className="mx-auto max-w-md text-sm text-[#475569]">
+            {sessionAnswered > 0
+              ? `You answered ${sessionCorrect} of ${sessionAnswered} quiz question${sessionAnswered === 1 ? '' : 's'} correctly. Your saved mastery is ${Math.round(latestProb * 100)}%.`
+              : 'You completed the lesson steps. You can take the quiz anytime to record a mastery score.'}
+          </p>
+
+          <div className="flex flex-wrap justify-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => onOpenReadingLab(lesson.id)}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#CBD5E1] bg-white px-4 text-xs font-bold text-[#0F172A] hover:bg-[#F8FAFC]"
+            >
+              <Mic className="h-4 w-4 text-[#0F766E]" aria-hidden="true" />
+              <span>Practice Reading Passage</span>
+            </button>
+            <button
+              type="button"
+              onClick={onBack}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#0F766E] px-5 text-xs font-bold text-white hover:bg-[#115E59]"
+            >
+              <span>Return to My Lessons</span>
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* Bottom Step Controls (Previous / Next / Complete) */}
+      {step < 3 && (
+        <div className="flex items-center justify-between gap-3 pt-1">
+          <button
+            type="button"
+            disabled={step === 0}
+            onClick={() => setStep((s) => Math.max(0, s - 1))}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-4 text-xs font-bold text-[#0F172A] hover:bg-[#F8FAFC] disabled:opacity-40"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <span>Previous</span>
+          </button>
+
+          {step < 2 ? (
+            <button
+              type="button"
+              onClick={() => setStep((s) => s + 1)}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#0F766E] px-5 text-xs font-bold text-white hover:bg-[#115E59]"
+            >
+              <span>Next: {STEP_LABELS[step + 1]}</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleCompleteLesson}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-5 text-xs font-bold text-white hover:bg-[#1E40AF]"
+            >
+              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+              <span>Complete Lesson</span>
+            </button>
+          )}
         </div>
       )}
     </div>
