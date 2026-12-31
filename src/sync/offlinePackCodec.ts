@@ -1,7 +1,9 @@
 import {
+  ClassroomEnvironmentConfig,
   OfflineClassroomPack,
   OfflineCompletionReceipt,
 } from '../types/curriculum';
+import { sanitizeClassroomEnvironment } from '../storage/localDb';
 
 const PACK_PREFIX = 'SABI-PACK:';
 const RECEIPT_PREFIX = 'SABI-DONE:';
@@ -40,7 +42,15 @@ function base64UrlToUtf8(b64url: string): string {
 }
 
 export function encodeOfflinePack(pack: OfflineClassroomPack): string {
-  const json = JSON.stringify(pack);
+  const sanitizedPack: OfflineClassroomPack = {
+    ...pack,
+    environment: pack.environment
+      ? sanitizeClassroomEnvironment(
+          pack.environment as ClassroomEnvironmentConfig & Record<string, unknown>
+        )
+      : undefined,
+  };
+  const json = JSON.stringify(sanitizedPack);
   const checksum = fnv1aHex(json);
   return `${PACK_PREFIX}${checksum}:${utf8ToBase64Url(json)}`;
 }
@@ -82,7 +92,14 @@ export function decodeOfflinePack(rawInput: string): OfflineClassroomPack {
   ) {
     throw new Error('Invalid SabiSTEM classroom pack structure.');
   }
-  return obj as OfflineClassroomPack;
+  return {
+    ...(obj as OfflineClassroomPack),
+    environment: obj.environment
+      ? sanitizeClassroomEnvironment(
+          obj.environment as ClassroomEnvironmentConfig & Record<string, unknown>
+        )
+      : undefined,
+  };
 }
 
 export function encodeCompletionReceipt(

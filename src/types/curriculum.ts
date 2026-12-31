@@ -226,7 +226,6 @@ export interface AssignmentSubmission {
 
 export interface ClassroomEnvironmentConfig {
   teacherName: string;
-  teacherPin: string;
   schoolName: string;
   stateName: string;
   geopoliticalZone: GeopoliticalZone;

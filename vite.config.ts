@@ -14,10 +14,11 @@ export default defineConfig({
         name: 'SabiSTEM — Offline Multilingual STEM & Literacy',
         short_name: 'SabiSTEM',
         description:
-          'Offline-first Open-Source Edge-AI STEM & Literacy Platform aligned to Nigeria NERDC Basic Education Curriculum (Hausa, Yorùbá, Igbo, Nigerian Pidgin, English + 6 Community Minority Packs across all 37 states).',
-        theme_color: '#047857',
-        background_color: '#FAF9F6',
+          'Offline-first Open-Source STEM & Literacy Platform aligned to Nigeria NERDC Basic Education Curriculum (Hausa, Yorùbá, Igbo, Nigerian Pidgin, English + 6 Community Minority Packs across all 37 states).',
+        theme_color: '#f5f5f7',
+        background_color: '#f5f5f7',
         display: 'standalone',
+        scope: '/',
         start_url: '/',
         icons: [
           {
@@ -32,29 +33,11 @@ export default defineConfig({
         skipWaiting: true,
         clientsClaim: true,
         cleanupOutdatedCaches: true,
-        globPatterns: ['**/*.{js,css,html,svg,png,json,woff2}'],
-        globIgnores: ['**/*.wasm'],
-        maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
-        runtimeCaching: [
-          {
-            urlPattern: /^https:\/\/huggingface\.co\/.*/i,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'sabistem-hf-models',
-              expiration: {
-                maxEntries: 30,
-                maxAgeSeconds: 60 * 60 * 24 * 90,
-              },
-            },
-          },
-        ],
+        navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/api\//],
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,json,woff2,webmanifest}'],
+        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
       },
     }),
   ],
-  worker: {
-    format: 'es',
-  },
-  optimizeDeps: {
-    exclude: ['@huggingface/transformers'],
-  },
 });

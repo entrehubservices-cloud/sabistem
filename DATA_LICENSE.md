@@ -1,6 +1,6 @@
 # Dataset & Curriculum Content License (CC BY 4.0)
 
-All original multilingual curriculum mappings, NERDC STEM lesson explanations, reading passages, and the **Nigerian Multilingual STEM Lexicon (English, Hausa, Yorùbá, Igbo)** in `src/data/` are licensed under the **Creative Commons Attribution 4.0 International License (CC BY 4.0)**.
+All original multilingual curriculum mappings, NERDC-aligned STEM lesson explanations, reading passages, the **Nigerian Multilingual STEM Lexicon (English, Hausa, Yorùbá, Igbo, Nigerian Pidgin)**, and the **6 Community Minority Language Packs (Urhobo, Ibibio/Efik, Edo, Fulfulde, Kanuri, Tiv)** in `src/data/` are licensed under the **Creative Commons Attribution 4.0 International License (CC BY 4.0)**.
 
 ## You are free to:
 - **Share** — copy and redistribute the material in any medium or format.

@@ -18,8 +18,10 @@ import { COMMUNITY_MINORITY_PACKS, MINORITY_PACK_BY_ID } from '../data/minorityL
 import { NIGERIA_STATES, getStateInfo } from '../data/nigeriaRegions';
 import { FLUENCY_BAND_LABELS, tr } from '../data/uiTranslations';
 import {
+  StorageHealthStatus,
   buildAnonymizedCsv,
   buildAnonymizedDpgJson,
+  getStorageHealth,
   triggerFileDownload,
 } from '../storage/localDb';
 import { TeacherEnvironmentPanel } from './teacher/TeacherEnvironmentPanel';
@@ -66,6 +68,7 @@ interface TeacherHubViewProps {
   onImportSubmission: (sub: AssignmentSubmission) => void;
   onSyncBriefQueue: () => void;
   onAddCustomMinorityTerm: (term: CustomMinorityTerm) => void;
+  onVerifySession?: () => boolean;
 }
 
 export const TeacherHubView: React.FC<TeacherHubViewProps> = ({
@@ -87,6 +90,7 @@ export const TeacherHubView: React.FC<TeacherHubViewProps> = ({
   onImportSubmission,
   onSyncBriefQueue,
   onAddCustomMinorityTerm,
+  onVerifySession,
 }) => {
   const [subTab, setSubTab] = useState<TeacherSubTab>('environment');
   const [newAlias, setNewAlias] = useState('');
@@ -95,6 +99,9 @@ export const TeacherHubView: React.FC<TeacherHubViewProps> = ({
   const [newLocalLang, setNewLocalLang] = useState<RegionalLanguageCode>('pcm');
   const [newMinorityPack, setNewMinorityPack] = useState<MinorityPackId>('none');
   const [persistedStorage, setPersistedStorage] = useState<boolean | null>(null);
+  const [storageHealth, setStorageHealth] = useState<StorageHealthStatus | null>(
+    null
+  );
 
   const handleStateDropdown = (stateName: string) => {
     setNewStateName(stateName);
@@ -104,12 +111,10 @@ export const TeacherHubView: React.FC<TeacherHubViewProps> = ({
   };
 
   useEffect(() => {
-    if (typeof navigator !== 'undefined' && navigator.storage?.persisted) {
-      navigator.storage
-        .persisted()
-        .then(setPersistedStorage)
-        .catch(() => setPersistedStorage(false));
-    }
+    void getStorageHealth().then((health) => {
+      setStorageHealth(health);
+      setPersistedStorage(health.persisted);
+    });
   }, []);
 
   const handleCreate = (e: React.FormEvent) => {
@@ -165,32 +170,43 @@ export const TeacherHubView: React.FC<TeacherHubViewProps> = ({
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() =>
+            onClick={() => {
+              if (onVerifySession && !onVerifySession()) return;
               triggerFileDownload(
                 'sabistem-anonymized-emis.csv',
                 buildAnonymizedCsv(profiles),
                 'text/csv;charset=utf-8'
-              )
-            }
+              );
+            }}
             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#0071e3] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#0066cc]"
           >
             <Download className="h-3.5 w-3.5" /> {tr('exportCsvBtn', language)}
           </button>
           <button
             type="button"
-            onClick={() =>
+            onClick={() => {
+              if (onVerifySession && !onVerifySession()) return;
               triggerFileDownload(
                 'sabistem-dpg-telemetry.json',
                 buildAnonymizedDpgJson(profiles),
                 'application/json'
-              )
-            }
+              );
+            }}
             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#f5f5f7] px-4 py-2 text-xs font-semibold text-[#1d1d1f] transition hover:bg-[#e8e8ed]"
           >
             <Download className="h-3.5 w-3.5" /> {tr('exportJsonBtn', language)}
           </button>
         </div>
       </section>
+
+      {storageHealth?.lowStorageWarning && (
+        <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950">
+          <strong>Low Device Storage / Restricted Persistence Warning:</strong>{' '}
+          {storageHealth.usingMemoryFallback
+            ? 'Browser storage quota or private-mode restrictions prevented disk persistence; current changes are held in temporary session memory. Export a Non-PII JSON backup before closing the browser.'
+            : 'Free device storage is below 15 MB. Free up device space and pin offline storage to prevent browser cache eviction.'}
+        </div>
+      )}
 
       {/* Teacher Mode Sub-Navigation */}
       <div className="flex flex-wrap items-center gap-1.5 rounded-full bg-[#e8e8ed] p-1">
@@ -463,7 +479,7 @@ export const TeacherHubView: React.FC<TeacherHubViewProps> = ({
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                  <span>Offline PWA + ONNX Runtime Web</span>
+                  <span>100% Offline Workbox PWA + PBKDF2 Auth</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 text-emerald-600" />
@@ -471,7 +487,7 @@ export const TeacherHubView: React.FC<TeacherHubViewProps> = ({
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 text-[#0071e3]" />
-                  <span>Child-Safe AI Guardrails</span>
+                  <span>Local-Only Speech Privacy Guardrails</span>
                 </li>
               </ul>
 
@@ -488,6 +504,12 @@ export const TeacherHubView: React.FC<TeacherHubViewProps> = ({
                         ? 'Standard Browser Cache'
                         : 'Available'}
                   </strong>
+                  {storageHealth?.quotaUsageBytes !== null &&
+                    storageHealth?.quotaUsageBytes !== undefined && (
+                      <span className="ml-1 text-stone-500">
+                        · {(storageHealth.quotaUsageBytes / (1024 * 1024)).toFixed(1)} MB used
+                      </span>
+                    )}
                 </p>
                 <button
                   type="button"

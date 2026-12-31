@@ -5,7 +5,7 @@ export interface LanguageMetadata {
   name: string;
   nativeName: string;
   regionTag: string;
-  nllbCode: string;
+  iso639_3: string;
   speechLang: string;
   badgeClass: string;
   accentHex: string;
@@ -18,7 +18,7 @@ export const LANGUAGES: Record<LanguageCode, LanguageMetadata> = {
     name: 'English',
     nativeName: 'English (NERDC)',
     regionTag: 'National Official',
-    nllbCode: 'eng_Latn',
+    iso639_3: 'eng',
     speechLang: 'en-NG',
     badgeClass: 'bg-slate-100 text-slate-800 border-slate-300',
     accentHex: '#334155',
@@ -29,7 +29,7 @@ export const LANGUAGES: Record<LanguageCode, LanguageMetadata> = {
     name: 'Hausa',
     nativeName: 'Hausa',
     regionTag: 'Northern Nigeria',
-    nllbCode: 'hau_Latn',
+    iso639_3: 'hau',
     speechLang: 'ha-NG',
     badgeClass: 'bg-teal-50 text-teal-800 border-teal-300',
     accentHex: '#0F766E',
@@ -40,7 +40,7 @@ export const LANGUAGES: Record<LanguageCode, LanguageMetadata> = {
     name: 'Yorùbá',
     nativeName: 'Yorùbá',
     regionTag: 'South-West Nigeria',
-    nllbCode: 'yor_Latn',
+    iso639_3: 'yor',
     speechLang: 'yo-NG',
     badgeClass: 'bg-amber-50 text-amber-800 border-amber-300',
     accentHex: '#B45309',
@@ -51,7 +51,7 @@ export const LANGUAGES: Record<LanguageCode, LanguageMetadata> = {
     name: 'Igbo',
     nativeName: 'Igbo',
     regionTag: 'South-East Nigeria',
-    nllbCode: 'ibo_Latn',
+    iso639_3: 'ibo',
     speechLang: 'ig-NG',
     badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-300',
     accentHex: '#047857',
@@ -62,7 +62,7 @@ export const LANGUAGES: Record<LanguageCode, LanguageMetadata> = {
     name: 'Pidgin',
     nativeName: 'Nigerian Pidgin',
     regionTag: 'South-South / National',
-    nllbCode: 'pcm_Latn',
+    iso639_3: 'pcm',
     speechLang: 'en-NG',
     badgeClass: 'bg-sky-50 text-sky-800 border-sky-300',
     accentHex: '#0369A1',

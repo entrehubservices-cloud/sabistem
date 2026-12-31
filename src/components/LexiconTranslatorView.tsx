@@ -3,10 +3,8 @@ import {
   Search,
   Volume2,
   Languages,
-  Cpu,
-  Download,
   ArrowRightLeft,
-  CheckCircle2,
+  ShieldCheck,
 } from 'lucide-react';
 import { STEM_LEXICON } from '../data/stemLexicon';
 import {
@@ -19,10 +17,10 @@ import {
 import { getMinorityTerm } from '../data/minorityLanguagePacks';
 import { LEXICON_CATEGORY_LABELS, tr } from '../data/uiTranslations';
 import {
+  MatchedTermBridge,
   PARALLEL_STEM_PHRASES,
   translateStemOfflineInstant,
 } from '../ai/instantTranslator';
-import { edgeAiClient, ModelProgressEvent } from '../ai/edgeAiClient';
 import { speakTextOffline } from '../ai/orfEngine';
 import {
   CustomMinorityTerm,
@@ -53,15 +51,9 @@ export const LexiconTranslatorView: React.FC<LexiconTranslatorViewProps> = ({
     PARALLEL_STEM_PHRASES[0].en
   );
   const [translatedOutput, setTranslatedOutput] = useState('');
-  const [matchedTerms, setMatchedTerms] = useState<
-    Array<{ source: string; target: string; englishBridge: string }>
-  >([]);
+  const [matchedTerms, setMatchedTerms] = useState<MatchedTermBridge[]>([]);
   const [translationSource, setTranslationSource] = useState<string>('');
-  const [nllbStatus, setNllbStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>(
-    edgeAiClient.nllbReady ? 'ready' : 'idle'
-  );
-  const [progressInfo, setProgressInfo] = useState<ModelProgressEvent | null>(null);
-  const [errorMsg, setErrorMsg] = useState('');
+  const [ttsNotice, setTtsNotice] = useState<string>('');
 
   useEffect(() => {
     setSrcLang('en');
@@ -70,6 +62,7 @@ export const LexiconTranslatorView: React.FC<LexiconTranslatorViewProps> = ({
     setTranslatedOutput('');
     setMatchedTerms([]);
     setTranslationSource('');
+    setTtsNotice('');
   }, [registeredLocal]);
 
   useEffect(() => {
@@ -82,13 +75,6 @@ export const LexiconTranslatorView: React.FC<LexiconTranslatorViewProps> = ({
       setTgtLang(registeredLocal);
     }
   }, [language, registeredLocal]);
-
-  useEffect(() => {
-    const unsub = edgeAiClient.onProgress((evt) => {
-      if (evt.task === 'nllb') setProgressInfo(evt);
-    });
-    return unsub;
-  }, []);
 
   const categories = [
     'All',
@@ -123,51 +109,38 @@ export const LexiconTranslatorView: React.FC<LexiconTranslatorViewProps> = ({
     );
   });
 
-  const handleInstantTranslate = (overrideText?: string, overrideSrc?: LanguageCode, overrideTgt?: LanguageCode) => {
+  const handleInstantTranslate = (
+    overrideText?: string,
+    overrideSrc?: LanguageCode,
+    overrideTgt?: LanguageCode
+  ) => {
+    setTtsNotice('');
     const text = overrideText ?? inputText;
     const s = overrideSrc ?? srcLang;
     const t = overrideTgt ?? tgtLang;
-    const res = translateStemOfflineInstant(text, s, t);
+    const res = translateStemOfflineInstant(text, s, t, {
+      minorityPackId: student?.minorityPackId,
+      customMinorityTerms,
+    });
     setTranslatedOutput(res.translatedText);
     setMatchedTerms(res.matchedTerms);
     setTranslationSource(
       res.method === 'sentence-match'
-        ? 'Curated Parallel NERDC Corpus (0 MB • Offline)'
-        : `STEM Lexicon Bridge (${res.matchedTerms.length} concepts • 0 MB Offline)`
+        ? 'Verified NERDC Parallel Corpus (0 MB • CC-BY-4.0 Offline)'
+        : res.method === 'phrase-composed'
+          ? `Compositional Phrase & Lexicon Bridge (${Math.round(res.coverageRatio * 100)}% term coverage • 0 MB Offline)`
+          : `STEM Glossary Concept Bridge (${res.matchedTerms.length} concepts • 0 MB Offline)`
     );
   };
 
-  const handleLoadNllb = async () => {
-    setNllbStatus('loading');
-    setErrorMsg('');
-    try {
-      await edgeAiClient.loadNllbModel();
-      setNllbStatus('ready');
-    } catch (err) {
-      setNllbStatus('error');
-      setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : 'Could not download ONNX NLLB weights while offline.'
+  const handleSpeakLocal = (text: string, langCode: LanguageCode) => {
+    const ok = speakTextOffline(text, langCode);
+    if (!ok) {
+      setTtsNotice(
+        `No verified local on-device ${LANGUAGES[langCode].name} voice is installed on this browser/OS. Use the phonetic pronunciation guide below.`
       );
-    }
-  };
-
-  const handleRunNllbTranslate = async () => {
-    setErrorMsg('');
-    try {
-      const out = await edgeAiClient.translateWithNllb(
-        inputText,
-        LANGUAGES[srcLang].nllbCode,
-        LANGUAGES[tgtLang].nllbCode
-      );
-      setTranslatedOutput(out);
-      setMatchedTerms([]);
-      setTranslationSource(
-        `On-Device NLLB-200 Neural Model (${edgeAiClient.activeDevice.toUpperCase()})`
-      );
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Translation failed.');
+    } else {
+      setTtsNotice('');
     }
   };
 
@@ -189,24 +162,10 @@ export const LexiconTranslatorView: React.FC<LexiconTranslatorViewProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            {nllbStatus === 'ready' ? (
-              <span className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-900">
-                <CheckCircle2 className="h-4 w-4 text-emerald-700" />
-                NLLB-200 ({edgeAiClient.activeDevice.toUpperCase()})
-              </span>
-            ) : (
-              <button
-                type="button"
-                disabled={nllbStatus === 'loading'}
-                onClick={handleLoadNllb}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 bg-stone-50 px-3 py-2 text-xs font-bold text-stone-800 hover:bg-stone-100 disabled:opacity-50"
-              >
-                <Download className="h-3.5 w-3.5 text-blue-700" />
-                {nllbStatus === 'loading'
-                  ? 'ONNX...'
-                  : tr('downloadNllbBtn', language)}
-              </button>
-            )}
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#f5f5f7] px-3 py-1.5 text-xs font-semibold text-[#1d1d1f] ring-1 ring-black/[0.07]">
+              <ShieldCheck className="h-3.5 w-3.5 text-[#0071e3]" />
+              0 MB Curated Offline Engine (CC-BY-4.0)
+            </span>
           </div>
         </div>
 
@@ -216,7 +175,7 @@ export const LexiconTranslatorView: React.FC<LexiconTranslatorViewProps> = ({
             {tr('quickPresetsLabel', language)}
           </div>
           <div className="flex flex-wrap gap-1.5">
-            {PARALLEL_STEM_PHRASES.slice(0, 4).map((phrase, idx) => (
+            {PARALLEL_STEM_PHRASES.slice(0, 6).map((phrase, idx) => (
               <button
                 key={idx}
                 type="button"
@@ -236,28 +195,9 @@ export const LexiconTranslatorView: React.FC<LexiconTranslatorViewProps> = ({
           </div>
         </div>
 
-        {nllbStatus === 'loading' && progressInfo && (
-          <div className="mt-3 rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs text-blue-900">
-            <div className="mb-1 flex justify-between font-semibold">
-              <span>{progressInfo.file || 'Initializing ONNX Runtime Web...'}</span>
-              <span>
-                {progressInfo.progress !== undefined
-                  ? `${Math.round(progressInfo.progress)}%`
-                  : progressInfo.status || ''}
-              </span>
-            </div>
-            <div className="h-2 w-full overflow-hidden rounded-full bg-blue-200">
-              <div
-                className="h-full bg-blue-700 transition-all"
-                style={{ width: `${Math.round(progressInfo.progress ?? 15)}%` }}
-              />
-            </div>
-          </div>
-        )}
-
-        {errorMsg && (
-          <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-900">
-            {errorMsg}
+        {ttsNotice && (
+          <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
+            {ttsNotice}
           </div>
         )}
 
@@ -317,15 +257,6 @@ export const LexiconTranslatorView: React.FC<LexiconTranslatorViewProps> = ({
               >
                 {tr('instantBridgeBtn', language)}
               </button>
-              {nllbStatus === 'ready' && (
-                <button
-                  type="button"
-                  onClick={handleRunNllbTranslate}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-blue-700 px-4 py-2 text-xs font-bold text-white hover:bg-blue-800"
-                >
-                  <Cpu className="h-3.5 w-3.5" /> {tr('runNeuralBtn', language)}
-                </button>
-              )}
             </div>
           </div>
 
@@ -338,7 +269,7 @@ export const LexiconTranslatorView: React.FC<LexiconTranslatorViewProps> = ({
                 {translatedOutput && (
                   <button
                     type="button"
-                    onClick={() => speakTextOffline(translatedOutput, tgtLang)}
+                    onClick={() => handleSpeakLocal(translatedOutput, tgtLang)}
                     className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-white px-2 py-1 text-xs font-medium text-stone-700"
                   >
                     <Volume2 className="h-3.5 w-3.5 text-emerald-700" />
@@ -362,6 +293,11 @@ export const LexiconTranslatorView: React.FC<LexiconTranslatorViewProps> = ({
                         className="rounded-lg border border-emerald-200 bg-white px-2 py-1 text-xs font-semibold text-stone-800"
                       >
                         {m.source} → <span className="text-emerald-700">{m.target}</span>
+                        {m.minorityTerm && m.minorityLanguageName && (
+                          <span className="ml-1 text-[11px] font-medium text-stone-500">
+                            ({m.minorityLanguageName}: {m.minorityTerm})
+                          </span>
+                        )}
                       </span>
                     ))}
                   </div>

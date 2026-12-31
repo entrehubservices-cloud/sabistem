@@ -17,6 +17,12 @@ import {
   subscribeClassroomEvents,
 } from './sync/offlinePackCodec';
 import {
+  getValidTeacherSession,
+  isTeacherEnrolled,
+  lockTeacherSession,
+  touchTeacherSessionActivity,
+} from './auth/teacherAuth';
+import {
   DEFAULT_CLASSROOM_ENV,
   SEED_ASSIGNMENTS,
   SEED_CUSTOM_LESSONS,
@@ -53,7 +59,6 @@ import {
   StudentProfile,
 } from './types/curriculum';
 
-const TEACHER_SESSION_KEY = 'sabistem_teacher_authed_v1';
 const VALID_CLASSES: ClassId[] = [
   'p1',
   'p2',
@@ -75,13 +80,9 @@ function detectPortalFromLocation(): AppRole {
 
 export const App: React.FC = () => {
   const [role, setRole] = useState<AppRole>(() => detectPortalFromLocation());
-  const [teacherAuthed, setTeacherAuthed] = useState<boolean>(() => {
-    try {
-      return sessionStorage.getItem(TEACHER_SESSION_KEY) === 'true';
-    } catch {
-      return false;
-    }
-  });
+  const [teacherAuthed, setTeacherAuthed] = useState<boolean>(
+    () => getValidTeacherSession() !== null
+  );
   const [classroomEnv, setClassroomEnv] = useState<ClassroomEnvironmentConfig>(
     DEFAULT_CLASSROOM_ENV
   );
@@ -121,14 +122,75 @@ export const App: React.FC = () => {
     }
   };
 
+  const ensureActiveTeacherSession = (): boolean => {
+    const valid = getValidTeacherSession() !== null;
+    if (!valid) {
+      setTeacherAuthed(false);
+    }
+    return valid;
+  };
+
   useEffect(() => {
     const onPopState = () => {
-      setRole(detectPortalFromLocation());
+      const nextRole = detectPortalFromLocation();
+      setRole(nextRole);
+      if (nextRole === 'teacher') {
+        setTeacherAuthed(getValidTeacherSession() !== null);
+      }
       setActiveLessonId(null);
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
+
+  // Automatic 15-minute inactivity session lock & visibility re-check for Teacher Portal
+  useEffect(() => {
+    if (!teacherAuthed) return;
+
+    let lastTouch = 0;
+    const onActivity = () => {
+      const now = Date.now();
+      if (now - lastTouch < 15_000) return;
+      lastTouch = now;
+      if (!touchTeacherSessionActivity(now)) {
+        setTeacherAuthed(false);
+      }
+    };
+
+    const onCheckExpiry = () => {
+      if (getValidTeacherSession() === null) {
+        setTeacherAuthed(false);
+      }
+    };
+
+    window.addEventListener('pointerdown', onActivity, { passive: true });
+    window.addEventListener('keydown', onActivity);
+    document.addEventListener('visibilitychange', onCheckExpiry);
+    const watchdog = window.setInterval(onCheckExpiry, 15_000);
+
+    return () => {
+      window.removeEventListener('pointerdown', onActivity);
+      window.removeEventListener('keydown', onActivity);
+      document.removeEventListener('visibilitychange', onCheckExpiry);
+      window.clearInterval(watchdog);
+    };
+  }, [teacherAuthed]);
+
+  const reloadAllStateFromStorage = async () => {
+    const [{ profiles: loaded, activeId }, env, data, terms] = await Promise.all([
+      loadProfiles(),
+      loadClassroomEnvironment(),
+      loadClassroomData(),
+      loadCustomMinorityTerms(),
+    ]);
+    setProfiles(loaded);
+    setActiveStudentId(activeId);
+    setClassroomEnv(env);
+    setCustomLessons(data.customLessons);
+    setAssignments(data.assignments);
+    setSubmissions(data.submissions);
+    setCustomMinorityTerms(terms);
+  };
 
   const refreshClassroomData = async () => {
     const [data, env] = await Promise.all([
@@ -142,45 +204,48 @@ export const App: React.FC = () => {
   };
 
   useEffect(() => {
-    Promise.all([loadProfiles(), loadClassroomEnvironment()]).then(
-      ([{ profiles: loaded, activeId }, loadedEnv]) => {
-        // Apply optional teacher-shared URL query params (?state=Kano&classes=p6)
-        let resolvedEnv = loadedEnv;
-        if (typeof window !== 'undefined') {
-          const qs = new URLSearchParams(window.location.search);
-          const stateParam = qs.get('state');
-          const classesParam = qs.get('classes');
-          if (stateParam || classesParam) {
-            const info = stateParam ? getStateInfo(stateParam) : null;
-            const parsedClasses = classesParam
-              ? classesParam
-                  .split(',')
-                  .map((x) => x.trim().toLowerCase() as ClassId)
-                  .filter((c) => VALID_CLASSES.includes(c))
-              : [];
-            resolvedEnv = {
-              ...loadedEnv,
-              ...(info
-                ? {
-                    stateName: info.state,
-                    geopoliticalZone: info.zone,
-                    regionLabel: `${info.state} • ${info.zoneLabel}`,
-                    registeredLocalLanguage: info.defaultLang,
-                    minorityPackId: info.suggestedMinorityPacks[0] ?? 'none',
-                  }
-                : {}),
-              ...(parsedClasses.length > 0
-                ? { assignedClasses: parsedClasses }
-                : {}),
-            };
-            void saveClassroomEnvironment(resolvedEnv);
-          }
+    Promise.all([
+      loadProfiles(),
+      loadClassroomEnvironment(),
+      isTeacherEnrolled(),
+    ]).then(([{ profiles: loaded, activeId }, loadedEnv, enrolledOnDevice]) => {
+      // Only allow URL query params (?state=Kano&classes=p6) to initialize student-only tablets
+      // that do NOT have a local enrolled teacher account, preventing URL tampering on shared teacher devices.
+      let resolvedEnv = loadedEnv;
+      if (typeof window !== 'undefined' && !enrolledOnDevice) {
+        const qs = new URLSearchParams(window.location.search);
+        const stateParam = qs.get('state');
+        const classesParam = qs.get('classes');
+        if (stateParam || classesParam) {
+          const info = stateParam ? getStateInfo(stateParam) : null;
+          const parsedClasses = classesParam
+            ? classesParam
+                .split(',')
+                .map((x) => x.trim().toLowerCase() as ClassId)
+                .filter((c) => VALID_CLASSES.includes(c))
+            : [];
+          resolvedEnv = {
+            ...loadedEnv,
+            ...(info
+              ? {
+                  stateName: info.state,
+                  geopoliticalZone: info.zone,
+                  regionLabel: `${info.state} • ${info.zoneLabel}`,
+                  registeredLocalLanguage: info.defaultLang,
+                  minorityPackId: info.suggestedMinorityPacks[0] ?? 'none',
+                }
+              : {}),
+            ...(parsedClasses.length > 0
+              ? { assignedClasses: parsedClasses }
+              : {}),
+          };
+          void saveClassroomEnvironment(resolvedEnv);
         }
-        setClassroomEnv(resolvedEnv);
-        setProfiles(loaded);
-        setActiveStudentId(activeId);
       }
-    );
+      setClassroomEnv(resolvedEnv);
+      setProfiles(loaded);
+      setActiveStudentId(activeId);
+    });
 
     void loadCustomMinorityTerms().then(setCustomMinorityTerms);
     void refreshClassroomData();
@@ -261,6 +326,7 @@ export const App: React.FC = () => {
   };
 
   const handleSaveClassroomEnv = (nextEnv: ClassroomEnvironmentConfig) => {
+    if (!ensureActiveTeacherSession()) return;
     setClassroomEnv(nextEnv);
     // Sync all profiles' preferred local language & class under jurisdiction cleanly
     setProfiles((prev) =>
@@ -325,6 +391,7 @@ export const App: React.FC = () => {
   };
 
   const handleSelectStudent = (studentId: string) => {
+    if (!ensureActiveTeacherSession()) return;
     setActiveStudentId(studentId);
     setActiveLessonId(null);
     void saveActiveStudentId(studentId);
@@ -337,6 +404,7 @@ export const App: React.FC = () => {
     registeredLocalLanguage: RegionalLanguageCode;
     minorityPackId: MinorityPackId;
   }) => {
+    if (!ensureActiveTeacherSession()) return;
     const created = createPseudonymousProfile({
       alias: params.alias,
       stateName: params.stateName,
@@ -352,6 +420,7 @@ export const App: React.FC = () => {
   };
 
   const handleAddCustomMinorityTerm = (term: CustomMinorityTerm) => {
+    if (!ensureActiveTeacherSession()) return;
     setCustomMinorityTerms((prev) => {
       const filtered = prev.filter(
         (t) => !(t.packId === term.packId && t.lexiconId === term.lexiconId)
@@ -362,6 +431,7 @@ export const App: React.FC = () => {
   };
 
   const handlePublishCustomLesson = (lesson: Lesson) => {
+    if (!ensureActiveTeacherSession()) return;
     setCustomLessons((prev) => {
       const filtered = prev.filter((x) => x.id !== lesson.id);
       return [...filtered, lesson];
@@ -372,6 +442,7 @@ export const App: React.FC = () => {
   };
 
   const handleCreateAssignment = (assignment: PracticeAssignment) => {
+    if (!ensureActiveTeacherSession()) return;
     setAssignments((prev) => [assignment, ...prev]);
     void saveAssignment(assignment).then(() => {
       broadcastClassroomEvent({ type: 'pack-updated' });
@@ -379,25 +450,31 @@ export const App: React.FC = () => {
   };
 
   const handleImportPack = (pack: OfflineClassroomPack) => {
-    if (pack.environment) {
-      setClassroomEnv(pack.environment);
-    }
-    setCustomLessons((prev) => {
-      const map = new Map(prev.map((l) => [l.id, l]));
-      for (const cl of pack.customLessons) map.set(cl.id, cl);
-      return Array.from(map.values());
-    });
-    setAssignments((prev) => {
-      const map = new Map(prev.map((a) => [a.id, a]));
-      for (const a of pack.assignments) map.set(a.id, a);
-      return Array.from(map.values());
-    });
-    void importClassroomPackToDb(pack).then(() => {
-      broadcastClassroomEvent({ type: 'pack-updated' });
+    // Student pack import: only update local classroom environment if no local teacher is enrolled on this device
+    void isTeacherEnrolled().then((enrolledOnDevice) => {
+      const packToPersist: OfflineClassroomPack = enrolledOnDevice
+        ? { ...pack, environment: undefined }
+        : pack;
+      if (packToPersist.environment) {
+        setClassroomEnv(packToPersist.environment);
+      }
+      setCustomLessons((prev) => {
+        const map = new Map(prev.map((l) => [l.id, l]));
+        for (const cl of packToPersist.customLessons) map.set(cl.id, cl);
+        return Array.from(map.values());
+      });
+      setAssignments((prev) => {
+        const map = new Map(prev.map((a) => [a.id, a]));
+        for (const a of packToPersist.assignments) map.set(a.id, a);
+        return Array.from(map.values());
+      });
+      void importClassroomPackToDb(packToPersist).then(() => {
+        broadcastClassroomEvent({ type: 'pack-updated' });
+      });
     });
   };
 
-  const handleSaveSubmission = (sub: AssignmentSubmission) => {
+  const handleSaveStudentSubmission = (sub: AssignmentSubmission) => {
     setSubmissions((prev) => {
       const filtered = prev.filter((x) => x.id !== sub.id);
       return [sub, ...filtered];
@@ -407,7 +484,13 @@ export const App: React.FC = () => {
     });
   };
 
+  const handleImportTeacherSubmission = (sub: AssignmentSubmission) => {
+    if (!ensureActiveTeacherSession()) return;
+    handleSaveStudentSubmission(sub);
+  };
+
   const handleSyncBriefQueue = () => {
+    if (!ensureActiveTeacherSession()) return;
     void markAssignmentsSynced(assignments).then((updated) => {
       setAssignments(updated);
       broadcastClassroomEvent({ type: 'pack-updated' });
@@ -427,22 +510,21 @@ export const App: React.FC = () => {
     }
   };
 
-  // Dedicated Teacher Portal Login Gate on /teacher
-  if (role === 'teacher' && !teacherAuthed) {
+  // Dedicated Teacher Portal Login Gate on /teacher (fail-closed if session expired)
+  const sessionStillValid =
+    role === 'teacher' && teacherAuthed && getValidTeacherSession() !== null;
+
+  if (role === 'teacher' && !sessionStillValid) {
     return (
       <TeacherLoginView
         currentEnv={classroomEnv}
         onAuthenticated={(updatedEnv) => {
+          setTeacherAuthed(true);
           if (updatedEnv) {
             handleSaveClassroomEnv(updatedEnv);
           }
-          try {
-            sessionStorage.setItem(TEACHER_SESSION_KEY, 'true');
-          } catch {
-            // ignore
-          }
-          setTeacherAuthed(true);
         }}
+        onAfterFactoryReset={reloadAllStateFromStorage}
         onGoToStudentPortal={() => navigatePortal('student')}
       />
     );
@@ -471,11 +553,7 @@ export const App: React.FC = () => {
         assignmentCount={assignments.length}
         onOpenStudentPortal={() => navigatePortal('student')}
         onTeacherSignOut={() => {
-          try {
-            sessionStorage.removeItem(TEACHER_SESSION_KEY);
-          } catch {
-            // ignore
-          }
+          lockTeacherSession();
           setTeacherAuthed(false);
         }}
       />
@@ -498,9 +576,10 @@ export const App: React.FC = () => {
             onAddStudent={handleAddStudent}
             onPublishLesson={handlePublishCustomLesson}
             onCreateAssignment={handleCreateAssignment}
-            onImportSubmission={handleSaveSubmission}
+            onImportSubmission={handleImportTeacherSubmission}
             onSyncBriefQueue={handleSyncBriefQueue}
             onAddCustomMinorityTerm={handleAddCustomMinorityTerm}
+            onVerifySession={ensureActiveTeacherSession}
           />
         ) : (
           <>
@@ -551,7 +630,7 @@ export const App: React.FC = () => {
                   openLessonFromAnywhere(lessonId, reqEn)
                 }
                 onImportPack={handleImportPack}
-                onSubmitAssignment={handleSaveSubmission}
+                onSubmitAssignment={handleSaveStudentSubmission}
               />
             )}
 

@@ -231,7 +231,7 @@ export const Header: React.FC<HeaderProps> = ({
                     className="inline-flex items-center gap-1 rounded-full bg-[#1d1d1f] px-3 py-1.5 text-xs font-medium text-white transition hover:bg-black/80"
                   >
                     <LogOut className="h-3 w-3" />
-                    <span>Sign Out</span>
+                    <span>Lock Portal</span>
                   </button>
                 )}
               </div>

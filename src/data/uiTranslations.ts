@@ -495,18 +495,11 @@ export const UI_DICT = {
     pcm: 'STEM Translator (Pidgin ↔ English)',
   },
   translatorDesc: {
-    en: 'Instant zero-MB curated STEM & classroom bridge works immediately offline, with optional on-device NLLB-200 ONNX neural translation.',
-    ha: 'Fassarar kimiyya mai sauri tana aiki nan take ba tare da intanet ba (0 MB), tare da zaɓin NLLB-200 ONNX a kan na’ura.',
-    yo: 'Ìtumọ̀ Sáyẹ́ǹsì lẹ́sẹ̀kẹsẹ̀ ń ṣiṣẹ́ láìsí íńtánẹ́ẹ̀tì (0 MB), pẹ̀lú àṣàyàn NLLB-200 ONNX lórí ẹ̀rọ.',
-    ig: 'Ntụgharị Sayensị ozugbo na-arụ ọrụ n’enweghị ịntanetị (0 MB), yana nhọrọ NLLB-200 ONNX.',
-    pcm: 'Fast 0 MB STEM translation dey work sharp-sharp offline, plus optional NLLB-200 ONNX inside your device.',
-  },
-  downloadNllbBtn: {
-    en: 'Download Offline NLLB-200 (~350MB)',
-    ha: 'Sauke NLLB-200 don Offline (~350MB)',
-    yo: 'Gba NLLB-200 fún Offline (~350MB)',
-    ig: 'Budata NLLB-200 maka Offline (~350MB)',
-    pcm: 'Download Offline NLLB-200 (~350MB)',
+    en: 'Deterministic 0-MB curated NERDC STEM phrase & glossary bridge (CC-BY-4.0) — runs 100% offline with zero external model downloads.',
+    ha: 'Injin fassarar kalmomi da jimlolin kimiyya na NERDC (0 MB • CC-BY-4.0) — yana aiki 100% ba tare da intanet ko sauke samfurin waje ba.',
+    yo: 'Ẹ̀rọ ìtumọ̀ gbólóhùn àti ọ̀rọ̀ Sáyẹ́ǹsì NERDC (0 MB • CC-BY-4.0) — ń ṣiṣẹ́ láìsí íńtánẹ́ẹ̀tì tàbí gbígba àwòkọ láti ìta.',
+    ig: 'Igwe ntụgharị ahịrịokwu na okwu Sayensị NERDC (0 MB • CC-BY-4.0) — na-arụ ọrụ 100% n’enweghị ịntanetị ma ọ bụ nbudata mpụga.',
+    pcm: '100% offline NERDC STEM sentence and word bridge (0 MB • CC-BY-4.0) — e dey work sharp-sharp without internet download.',
   },
   fromLabel: {
     en: 'From:',
@@ -535,13 +528,6 @@ export const UI_DICT = {
     yo: 'Túmọ̀ Lẹ́sẹ̀kẹsẹ̀ (Offline)',
     ig: 'Tụgharịa Ozugbo (Offline)',
     pcm: 'Translate Sharp-Sharp (Offline)',
-  },
-  runNeuralBtn: {
-    en: 'Run Neural NLLB-200',
-    ha: 'Fassara da NLLB-200',
-    yo: 'Túmọ̀ pẹ̀lú NLLB-200',
-    ig: 'Tụgharịa na NLLB-200',
-    pcm: 'Run Neural NLLB-200',
   },
   outputLabel: {
     en: 'Translation Output',

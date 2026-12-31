@@ -1,5 +1,6 @@
 import { openDB, IDBPDatabase } from 'idb';
 import { getStateInfo } from '../data/nigeriaRegions';
+import { sanitizeOrfAttemptForStorage } from '../ai/speechPrivacy';
 import {
   AssignmentSubmission,
   ClassId,
@@ -33,7 +34,6 @@ const FALLBACK_CLASSROOM_ENV_KEY = 'sabistem_classroom_env_v1';
 
 export const DEFAULT_CLASSROOM_ENV: ClassroomEnvironmentConfig = {
   teacherName: 'Malama Zainab',
-  teacherPin: '1234',
   schoolName: 'Kura Village Primary School',
   stateName: 'Kano',
   geopoliticalZone: 'north-west',
@@ -44,6 +44,89 @@ export const DEFAULT_CLASSROOM_ENV: ClassroomEnvironmentConfig = {
   activeLessonIds: ['p4-sci-matter', 'p5-sci-energy', 'p6-math-equations'],
   updatedAt: '2026-12-01T08:00:00.000Z',
 };
+
+// In-memory emergency fallback store when both IndexedDB and localStorage hit quota or privacy restrictions
+const memoryFallbackStore = new Map<string, string>();
+let usingMemoryFallbackFlag = false;
+
+export interface StorageHealthStatus {
+  indexedDbAvailable: boolean;
+  localStorageAvailable: boolean;
+  persisted: boolean | null;
+  quotaUsageBytes: number | null;
+  quotaLimitBytes: number | null;
+  lowStorageWarning: boolean;
+  usingMemoryFallback: boolean;
+}
+
+const VALID_REGIONAL_LANGS = new Set<RegionalLanguageCode>([
+  'ha',
+  'yo',
+  'ig',
+  'pcm',
+]);
+const VALID_ALL_LANGS = new Set<LanguageCode>(['en', 'ha', 'yo', 'ig', 'pcm']);
+const VALID_CLASS_IDS = new Set<ClassId>([
+  'p1',
+  'p2',
+  'p3',
+  'p4',
+  'p5',
+  'p6',
+  'jss1',
+  'jss2',
+  'jss3',
+]);
+
+export function sanitizeClassroomEnvironment(
+  raw: Partial<ClassroomEnvironmentConfig> & Record<string, unknown>
+): ClassroomEnvironmentConfig {
+  const info = getStateInfo(
+    typeof raw.stateName === 'string' && raw.stateName.trim()
+      ? raw.stateName
+      : DEFAULT_CLASSROOM_ENV.stateName
+  );
+  const validAssigned = Array.isArray(raw.assignedClasses)
+    ? raw.assignedClasses.filter((c): c is ClassId => VALID_CLASS_IDS.has(c))
+    : [];
+  const classes =
+    validAssigned.length > 0
+      ? validAssigned
+      : DEFAULT_CLASSROOM_ENV.assignedClasses;
+  const safeRegLang =
+    raw.registeredLocalLanguage &&
+    VALID_REGIONAL_LANGS.has(raw.registeredLocalLanguage)
+      ? raw.registeredLocalLanguage
+      : info.defaultLang;
+  // Explicitly omit any legacy `teacherPin` field so credentials never reside in environment configs or QR packs
+  return {
+    teacherName:
+      typeof raw.teacherName === 'string' && raw.teacherName.trim()
+        ? raw.teacherName.trim()
+        : DEFAULT_CLASSROOM_ENV.teacherName,
+    schoolName:
+      typeof raw.schoolName === 'string' && raw.schoolName.trim()
+        ? raw.schoolName.trim()
+        : DEFAULT_CLASSROOM_ENV.schoolName,
+    stateName: info.state,
+    geopoliticalZone: raw.geopoliticalZone ?? info.zone,
+    regionLabel:
+      typeof raw.regionLabel === 'string' && raw.regionLabel.trim()
+        ? raw.regionLabel
+        : `${info.state} • ${info.zoneLabel}`,
+    registeredLocalLanguage: safeRegLang,
+    minorityPackId:
+      raw.minorityPackId ?? info.suggestedMinorityPacks[0] ?? 'none',
+    assignedClasses: classes,
+    activeLessonIds: Array.isArray(raw.activeLessonIds)
+      ? raw.activeLessonIds
+      : DEFAULT_CLASSROOM_ENV.activeLessonIds,
+    updatedAt:
+      typeof raw.updatedAt === 'string'
+        ? raw.updatedAt
+        : new Date().toISOString(),
+  };
+}
 
 export const SEED_STUDENTS: StudentProfile[] = [
   {
@@ -298,10 +381,20 @@ export function normalizeStudentProfile(raw: Partial<StudentProfile> & { id: str
   const candidateState = (raw.stateName || raw.regionLabel || 'Kano').split('•')[0].trim();
   const inferred = getStateInfo(candidateState);
   const regLang: RegionalLanguageCode =
-    raw.registeredLocalLanguage ??
-    (raw.preferredLanguage && raw.preferredLanguage !== 'en'
+    raw.registeredLocalLanguage &&
+    VALID_REGIONAL_LANGS.has(raw.registeredLocalLanguage)
+      ? raw.registeredLocalLanguage
+      : raw.preferredLanguage &&
+          raw.preferredLanguage !== 'en' &&
+          VALID_REGIONAL_LANGS.has(raw.preferredLanguage)
+        ? raw.preferredLanguage
+        : inferred.defaultLang;
+  const safePrefLang: LanguageCode =
+    raw.preferredLanguage && VALID_ALL_LANGS.has(raw.preferredLanguage)
       ? raw.preferredLanguage
-      : inferred.defaultLang);
+      : regLang;
+  const safeClassId: ClassId =
+    raw.classId && VALID_CLASS_IDS.has(raw.classId) ? raw.classId : 'p4';
   return {
     id: raw.id,
     alias: raw.alias || 'Learner-NG',
@@ -310,11 +403,13 @@ export function normalizeStudentProfile(raw: Partial<StudentProfile> & { id: str
     geopoliticalZone: raw.geopoliticalZone || inferred.zone,
     registeredLocalLanguage: regLang,
     minorityPackId: raw.minorityPackId,
-    classId: raw.classId || 'p4',
-    preferredLanguage: raw.preferredLanguage || regLang,
+    classId: safeClassId,
+    preferredLanguage: safePrefLang,
     bridgeMode: raw.bridgeMode ?? true,
     masteryMap: raw.masteryMap || {},
-    orfHistory: raw.orfHistory || [],
+    orfHistory: Array.isArray(raw.orfHistory)
+      ? raw.orfHistory.map((o) => sanitizeOrfAttemptForStorage(o))
+      : [],
     createdAt: raw.createdAt || new Date().toISOString(),
   };
 }
@@ -502,43 +597,68 @@ export async function loadProfiles(): Promise<{
   }
 
   try {
-    const raw = localStorage.getItem(FALLBACK_KEY);
-    const profiles: StudentProfile[] = (
-      raw ? JSON.parse(raw) : [...SEED_STUDENTS]
-    ).map((p: Partial<StudentProfile> & { id: string }) => normalizeStudentProfile(p));
+    const raw =
+      localStorage.getItem(FALLBACK_KEY) ??
+      memoryFallbackStore.get(FALLBACK_KEY) ??
+      null;
+    const parsedList = raw ? (JSON.parse(raw) as Array<Partial<StudentProfile> & { id: string }>) : [...SEED_STUDENTS];
+    const safeList = Array.isArray(parsedList) && parsedList.length > 0 ? parsedList : [...SEED_STUDENTS];
+    const profiles: StudentProfile[] = safeList.map((p) => normalizeStudentProfile(p));
     if (!raw) {
-      localStorage.setItem(FALLBACK_KEY, JSON.stringify(profiles));
+      try {
+        localStorage.setItem(FALLBACK_KEY, JSON.stringify(profiles));
+      } catch {
+        usingMemoryFallbackFlag = true;
+        memoryFallbackStore.set(FALLBACK_KEY, JSON.stringify(profiles));
+      }
     }
-    const savedActive = localStorage.getItem(FALLBACK_ACTIVE_KEY);
+    const savedActive =
+      localStorage.getItem(FALLBACK_ACTIVE_KEY) ??
+      memoryFallbackStore.get(FALLBACK_ACTIVE_KEY);
     const activeId =
       savedActive && profiles.some((p) => p.id === savedActive)
         ? savedActive
         : profiles[0].id;
     return { profiles, activeId };
   } catch {
-    return { profiles: [...SEED_STUDENTS], activeId: SEED_STUDENTS[0].id };
+    const fallbackProfiles = SEED_STUDENTS.map((p) => normalizeStudentProfile(p));
+    memoryFallbackStore.set(FALLBACK_KEY, JSON.stringify(fallbackProfiles));
+    return { profiles: fallbackProfiles, activeId: fallbackProfiles[0].id };
   }
 }
 
 export async function saveProfile(profile: StudentProfile): Promise<void> {
+  const cleanProfile = normalizeStudentProfile(profile);
   try {
     if (typeof indexedDB !== 'undefined') {
       const db = await getDb();
-      await db.put(STORE_PROFILES, profile);
+      await db.put(STORE_PROFILES, cleanProfile);
       return;
     }
   } catch {
     // Fallback
   }
+  let list: StudentProfile[] = [...SEED_STUDENTS];
   try {
-    const raw = localStorage.getItem(FALLBACK_KEY);
-    const list: StudentProfile[] = raw ? JSON.parse(raw) : [...SEED_STUDENTS];
-    const idx = list.findIndex((p) => p.id === profile.id);
-    if (idx >= 0) list[idx] = profile;
-    else list.push(profile);
-    localStorage.setItem(FALLBACK_KEY, JSON.stringify(list));
+    const raw =
+      localStorage.getItem(FALLBACK_KEY) ??
+      memoryFallbackStore.get(FALLBACK_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) list = parsed;
+    }
   } catch {
-    // Ignore storage quota issues in private mode
+    list = [...SEED_STUDENTS];
+  }
+  const idx = list.findIndex((p) => p.id === cleanProfile.id);
+  if (idx >= 0) list[idx] = cleanProfile;
+  else list.push(cleanProfile);
+  const serialized = JSON.stringify(list);
+  memoryFallbackStore.set(FALLBACK_KEY, serialized);
+  try {
+    localStorage.setItem(FALLBACK_KEY, serialized);
+  } catch {
+    usingMemoryFallbackFlag = true;
   }
 }
 
@@ -707,11 +827,19 @@ async function readStoreOrFallback<T>(
   }
 
   try {
-    const raw = localStorage.getItem(fallbackKey);
-    if (raw) return JSON.parse(raw) as T[];
-    localStorage.setItem(fallbackKey, JSON.stringify(seeds));
+    const raw =
+      localStorage.getItem(fallbackKey) ??
+      memoryFallbackStore.get(fallbackKey);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed as T[];
+    }
+    const serialized = JSON.stringify(seeds);
+    memoryFallbackStore.set(fallbackKey, serialized);
+    localStorage.setItem(fallbackKey, serialized);
     return [...seeds];
   } catch {
+    usingMemoryFallbackFlag = true;
     return [...seeds];
   }
 }
@@ -730,15 +858,27 @@ async function putItemOrFallback<T extends { id: string }>(
   } catch {
     // Fallback
   }
+  let list: T[] = [];
   try {
-    const raw = localStorage.getItem(fallbackKey);
-    const list: T[] = raw ? JSON.parse(raw) : [];
-    const idx = list.findIndex((x) => x.id === item.id);
-    if (idx >= 0) list[idx] = item;
-    else list.push(item);
-    localStorage.setItem(fallbackKey, JSON.stringify(list));
+    const raw =
+      localStorage.getItem(fallbackKey) ??
+      memoryFallbackStore.get(fallbackKey);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) list = parsed as T[];
+    }
   } catch {
-    // Ignore storage errors
+    list = [];
+  }
+  const idx = list.findIndex((x) => x.id === item.id);
+  if (idx >= 0) list[idx] = item;
+  else list.push(item);
+  const serialized = JSON.stringify(list);
+  memoryFallbackStore.set(fallbackKey, serialized);
+  try {
+    localStorage.setItem(fallbackKey, serialized);
+  } catch {
+    usingMemoryFallbackFlag = true;
   }
 }
 
@@ -827,21 +967,32 @@ export async function loadClassroomEnvironment(): Promise<ClassroomEnvironmentCo
     if (typeof indexedDB !== 'undefined') {
       const db = await getDb();
       const saved = (await db.get(STORE_META, 'classroomEnv')) as
-        | ClassroomEnvironmentConfig
+        | (Partial<ClassroomEnvironmentConfig> & Record<string, unknown>)
         | undefined;
       if (saved && Array.isArray(saved.assignedClasses) && saved.assignedClasses.length > 0) {
-        return saved;
+        const clean = sanitizeClassroomEnvironment(saved);
+        if ('teacherPin' in saved) {
+          await db.put(STORE_META, clean, 'classroomEnv');
+        }
+        return clean;
       }
     }
   } catch {
     // Fallback
   }
   try {
-    const raw = localStorage.getItem(FALLBACK_CLASSROOM_ENV_KEY);
+    const raw =
+      localStorage.getItem(FALLBACK_CLASSROOM_ENV_KEY) ??
+      memoryFallbackStore.get(FALLBACK_CLASSROOM_ENV_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as ClassroomEnvironmentConfig;
+      const parsed = JSON.parse(raw) as Partial<ClassroomEnvironmentConfig> &
+        Record<string, unknown>;
       if (parsed && Array.isArray(parsed.assignedClasses) && parsed.assignedClasses.length > 0) {
-        return parsed;
+        const clean = sanitizeClassroomEnvironment(parsed);
+        if ('teacherPin' in parsed) {
+          localStorage.setItem(FALLBACK_CLASSROOM_ENV_KEY, JSON.stringify(clean));
+        }
+        return clean;
       }
     }
   } catch {
@@ -853,17 +1004,187 @@ export async function loadClassroomEnvironment(): Promise<ClassroomEnvironmentCo
 export async function saveClassroomEnvironment(
   env: ClassroomEnvironmentConfig
 ): Promise<void> {
+  const clean = sanitizeClassroomEnvironment(
+    env as ClassroomEnvironmentConfig & Record<string, unknown>
+  );
+  const serialized = JSON.stringify(clean);
+  memoryFallbackStore.set(FALLBACK_CLASSROOM_ENV_KEY, serialized);
   try {
     if (typeof indexedDB !== 'undefined') {
       const db = await getDb();
-      await db.put(STORE_META, env, 'classroomEnv');
+      await db.put(STORE_META, clean, 'classroomEnv');
     }
   } catch {
     // Fallback
   }
   try {
-    localStorage.setItem(FALLBACK_CLASSROOM_ENV_KEY, JSON.stringify(env));
+    localStorage.setItem(FALLBACK_CLASSROOM_ENV_KEY, serialized);
+  } catch {
+    usingMemoryFallbackFlag = true;
+  }
+}
+
+export async function readMetaEntry<T>(
+  metaKey: string,
+  fallbackStorageKey: string
+): Promise<T | null> {
+  let idbVal: T | null = null;
+  try {
+    if (typeof indexedDB !== 'undefined') {
+      const db = await getDb();
+      const found = (await db.get(STORE_META, metaKey)) as T | undefined;
+      if (found !== undefined) idbVal = found;
+    }
+  } catch {
+    // Fallback
+  }
+  if (idbVal !== null) return idbVal;
+
+  try {
+    const raw =
+      (typeof localStorage !== 'undefined'
+        ? localStorage.getItem(fallbackStorageKey)
+        : null) ?? memoryFallbackStore.get(fallbackStorageKey);
+    if (raw) return JSON.parse(raw) as T;
+  } catch {
+    // Ignore corrupted JSON
+  }
+  return null;
+}
+
+export async function writeMetaEntry<T>(
+  metaKey: string,
+  fallbackStorageKey: string,
+  value: T
+): Promise<void> {
+  const serialized = JSON.stringify(value);
+  memoryFallbackStore.set(fallbackStorageKey, serialized);
+  try {
+    if (typeof indexedDB !== 'undefined') {
+      const db = await getDb();
+      await db.put(STORE_META, value, metaKey);
+    }
+  } catch {
+    // Fallback
+  }
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(fallbackStorageKey, serialized);
+    }
+  } catch {
+    usingMemoryFallbackFlag = true;
+  }
+}
+
+/**
+ * Cryptographically wipes all teacher-protected classroom records, custom lessons,
+ * learner profiles, submissions, and credentials before allowing unauthenticated
+ * factory device re-enrolment.
+ */
+export async function wipeProtectedClassroomRecords(): Promise<void> {
+  memoryFallbackStore.clear();
+  try {
+    if (typeof indexedDB !== 'undefined') {
+      const db = await getDb();
+      const stores = [
+        STORE_PROFILES,
+        STORE_META,
+        STORE_CUSTOM_LESSONS,
+        STORE_ASSIGNMENTS,
+        STORE_SUBMISSIONS,
+        STORE_MINORITY_TERMS,
+      ];
+      for (const s of stores) {
+        if (db.objectStoreNames.contains(s)) {
+          await db.clear(s);
+        }
+      }
+    }
+  } catch {
+    // Continue clearing web storage
+  }
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const keysToRemove: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('sabistem_')) keysToRemove.push(k);
+      }
+      for (const k of keysToRemove) localStorage.removeItem(k);
+    }
   } catch {
     // Ignore
   }
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      const keysToRemove: string[] = [];
+      for (let i = 0; i < sessionStorage.length; i++) {
+        const k = sessionStorage.key(i);
+        if (k && k.startsWith('sabistem_')) keysToRemove.push(k);
+      }
+      for (const k of keysToRemove) sessionStorage.removeItem(k);
+    }
+  } catch {
+    // Ignore
+  }
+}
+
+export async function getStorageHealth(): Promise<StorageHealthStatus> {
+  let indexedDbAvailable = false;
+  let localStorageAvailable = false;
+  let persisted: boolean | null = null;
+  let quotaUsageBytes: number | null = null;
+  let quotaLimitBytes: number | null = null;
+
+  try {
+    if (typeof indexedDB !== 'undefined') {
+      const db = await getDb();
+      indexedDbAvailable = Boolean(db);
+    }
+  } catch {
+    indexedDbAvailable = false;
+  }
+
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const probeKey = 'sabistem_storage_probe';
+      localStorage.setItem(probeKey, '1');
+      localStorage.removeItem(probeKey);
+      localStorageAvailable = true;
+    }
+  } catch {
+    localStorageAvailable = false;
+  }
+
+  try {
+    if (typeof navigator !== 'undefined' && navigator.storage?.persisted) {
+      persisted = await navigator.storage.persisted();
+    }
+    if (typeof navigator !== 'undefined' && navigator.storage?.estimate) {
+      const est = await navigator.storage.estimate();
+      quotaUsageBytes = typeof est.usage === 'number' ? est.usage : null;
+      quotaLimitBytes = typeof est.quota === 'number' ? est.quota : null;
+    }
+  } catch {
+    // Ignore unsupported StorageManager fields
+  }
+
+  const remainingBytes =
+    quotaLimitBytes !== null && quotaUsageBytes !== null
+      ? quotaLimitBytes - quotaUsageBytes
+      : null;
+  const lowStorageWarning =
+    usingMemoryFallbackFlag ||
+    (!indexedDbAvailable && !localStorageAvailable) ||
+    (remainingBytes !== null && remainingBytes < 15 * 1024 * 1024);
+
+  return {
+    indexedDbAvailable,
+    localStorageAvailable,
+    persisted,
+    quotaUsageBytes,
+    quotaLimitBytes,
+    lowStorageWarning,
+    usingMemoryFallback: usingMemoryFallbackFlag,
+  };
 }

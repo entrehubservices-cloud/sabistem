@@ -1,5 +1,6 @@
 import { normalizeDiacritics, pickText } from '../data/languages';
 import { FluencyBand, LanguageCode, LocalizedText } from '../types/curriculum';
+import { selectVerifiedLocalVoice } from './speechPrivacy';
 
 export type WordMatchStatus = 'correct' | 'substituted' | 'omitted' | 'inserted';
 
@@ -201,35 +202,44 @@ export function scoreOralReading(
   };
 }
 
+export interface LocalTtsResult {
+  ok: boolean;
+  voiceName?: string;
+  reason?: 'no-speech-synthesis' | 'no-local-voice' | 'error';
+}
+
+/**
+ * Speaks text ONLY when a verified on-device (`localService === true`) OS voice
+ * is available for the requested language. Never invokes network/cloud TTS voices.
+ */
+export function speakTextVerifiedLocal(
+  text: string,
+  langCode: LanguageCode = 'en'
+): LocalTtsResult {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    return { ok: false, reason: 'no-speech-synthesis' };
+  }
+  try {
+    const voices = window.speechSynthesis.getVoices();
+    const matchingLocalVoice = selectVerifiedLocalVoice(voices, langCode);
+    if (!matchingLocalVoice) {
+      return { ok: false, reason: 'no-local-voice' };
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.voice = matchingLocalVoice;
+    utterance.lang = matchingLocalVoice.lang;
+    utterance.rate = langCode === 'pcm' ? 0.88 : 0.92;
+    window.speechSynthesis.speak(utterance);
+    return { ok: true, voiceName: matchingLocalVoice.name };
+  } catch {
+    return { ok: false, reason: 'error' };
+  }
+}
+
 export function speakTextOffline(
   text: string,
   langCode: LanguageCode = 'en'
 ): boolean {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-    return false;
-  }
-  try {
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    const voices = window.speechSynthesis.getVoices();
-    const preferredPrefix =
-      langCode === 'en'
-        ? 'en'
-        : langCode === 'ha'
-          ? 'ha'
-          : langCode === 'yo'
-            ? 'yo'
-            : 'ig';
-    const matchingVoice =
-      voices.find((v) => v.lang.toLowerCase().startsWith(preferredPrefix)) ||
-      voices.find((v) => v.lang.toLowerCase().startsWith('en'));
-    if (matchingVoice) {
-      utterance.voice = matchingVoice;
-    }
-    utterance.rate = 0.92;
-    window.speechSynthesis.speak(utterance);
-    return true;
-  } catch {
-    return false;
-  }
+  return speakTextVerifiedLocal(text, langCode).ok;
 }
